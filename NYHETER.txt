@@ -1,3 +1,4 @@
+Exportera maskinlistan till en SSH-config för WSL och Linux, under Arkiv eller med höger musknapp på en grupp.
 Märk enskilda maskiner och undergrupper som produktion eller test, även när gruppen ovanför är märkt. Appen kan föreslå märkning efter namnet.
 Sök efter uppdateringar fungerar nu, under Hjälp. Nya versioner hämtas från GitHub.
 Appen heter nu KogerConnect och har en ny ikon. Maskiner, lösenord och inställningar följer med.

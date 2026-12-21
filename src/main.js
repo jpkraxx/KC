@@ -7,6 +7,7 @@ const net = require('node:net');
 const path = require('node:path');
 const { scanAll, readKeyFile, parseImport, MREMOTE_MAX } = require('./importers');
 const { makeBackup, readBackup, cleanCommand } = require('./backup');
+const { makeSshConfig, wslCopy, HEADER, FILE } = require('./sshconfig');
 const { RemoteFiles, safeName } = require('./files');
 const { inside, findLogin, withLogin, cleanLogin, moved } = require('./groups');
 const { cleanHost, str, ENVS } = require('./host');
@@ -322,6 +323,20 @@ const handlers = {
     if (canceled || !filePath) return null;
     fs.writeFileSync(filePath, makeBackup(hosts.data, commands.data, markedGroups(), logins.data, markedGroups('unmarked')));
     return { count: hosts.data.length, lostKeys: hosts.data.filter((h) => h.key?.kind === 'stored').length };
+  },
+  // ids är maskinerna som ska med, eller null för alla
+  'export:ssh': async (ids) => {
+    const { text, ...r } = makeSshConfig(hosts.data, logins.data, Array.isArray(ids) ? ids : null);
+    if (!r.count) return { ...r, file: null };
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      title: 'Exportera till SSH-config', defaultPath: path.join(app.getPath('documents'), FILE), filters: [{ name: 'SSH-config', extensions: ['conf'] }, { name: 'Alla filer', extensions: ['*'] }],
+    });
+    if (canceled || !filePath) return null;
+    // Den vanliga config-filen får aldrig skrivas över av misstag
+    const old = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
+    if (old.trim() && !old.startsWith(HEADER)) throw new Error('Filen innehåller något annat än en tidigare export och ändrades inte. Välj ett annat namn.');
+    fs.writeFileSync(filePath, text, { mode: 0o600 });
+    return { ...r, file: filePath, copy: isWin ? wslCopy(filePath) : null };
   },
   'backup:load': async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: 'Läs in säkerhetskopia', filters: [{ name: 'Säkerhetskopia', extensions: ['json'] }], properties: ['openFile'] });
@@ -715,7 +730,7 @@ else {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Mac behöver de här menyerna för att Cmd+C, Cmd+V och Cmd+Q ska fungera
       ...(isMac ? [{ role: 'appMenu' }, { role: 'editMenu', label: 'Redigera' }] : []),
-      { label: 'Arkiv', submenu: [item('Ny maskin …', 'add'), item('Importera maskiner …', 'import'), { type: 'separator' }, item('Säkerhetskopiera maskinlistan …', 'backup'), item('Läs in säkerhetskopia …', 'restore'), { type: 'separator' }, { label: 'Avsluta', click: () => app.quit() }] },
+      { label: 'Arkiv', submenu: [item('Ny maskin …', 'add'), item('Importera maskiner …', 'import'), item('Exportera till SSH-config …', 'export'), { type: 'separator' }, item('Säkerhetskopiera maskinlistan …', 'backup'), item('Läs in säkerhetskopia …', 'restore'), { type: 'separator' }, { label: 'Avsluta', click: () => app.quit() }] },
       { label: 'Visa', submenu: [item('Filer på servern', 'files'), item('Sök i terminalen', 'find'), { type: 'separator' }, item('Större text', 'bigger', 'CmdOrCtrl+Plus'), item('Mindre text', 'smaller', 'CmdOrCtrl+-'), item('Normal text', 'normal', 'CmdOrCtrl+0'), { type: 'separator' }, item('Tema …', 'theme')] },
       { label: 'Verktyg', submenu: [item('Sparade kommandon …', 'commands'), { type: 'separator' }, item('Skapa lösenord …', 'password'), item('Skapa SSH-nyckel …', 'key'), item('Skapa TLS-certifikat …', 'cert'), item('Skapa PFX-fil …', 'pfx')] },
       { label: 'Hjälp', submenu: [item('Sök efter uppdateringar …', 'update'), { type: 'separator' }, item('Om KogerConnect', 'about')] },

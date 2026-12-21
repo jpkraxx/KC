@@ -1,6 +1,6 @@
 'use strict';
 // Snabbmenyerna i den riktiga appen, med riktiga mus- och tangenttryck. Start: electron test/gui-menu.js <bildmapp>
-const { app, BrowserWindow, clipboard } = require('electron');
+const { app, BrowserWindow, clipboard, dialog } = require('electron');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -245,6 +245,24 @@ app.whenReady().then(async () => {
     await shot('meny-10-grupp');
     await click('Avbryt');
     await closed();
+    // Export till SSH-config från gruppens meny, och en vanlig config skrivs aldrig över
+    const conf = path.join(tmp, 'kc.conf');
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: conf });
+    fs.writeFileSync(conf, 'Host min\n');
+    await mouse(groupRow('NY'));
+    await pick('Exportera till SSH-config');
+    await until(`$('toast').textContent.includes('ändrades inte')`);
+    assert.equal(fs.readFileSync(conf, 'utf8'), 'Host min\n');
+    fs.rmSync(conf);
+    await mouse(groupRow('NY'));
+    await pick('Exportera till SSH-config');
+    await dialogHas('5 maskiner exporterades');
+    await shot('meny-11-export');
+    const exported = fs.readFileSync(conf, 'utf8');
+    assert.ok(exported.includes('Host TLAGER01\n') && !exported.includes('lös'), exported);
+    await click('Klar');
+    await closed();
+    assert.deepEqual(errors, []);
   } catch (e) { await shot('meny-fel').catch(() => {}); console.log('MENY FEL', e.message, errors, 'toast:', await js(`$('toast').textContent`)); process.exitCode = 1; }
   srv.close();
   // Även när appen avslutas

@@ -1,6 +1,6 @@
 'use strict';
 /* global $, el, api, guard, toast, showDialog, field, active, sessions, hosts, leaves, layout, focusActive, isMarked, receivers, pasteText, typeInto, loadHosts, applyTheme, toggleFiles, editHost, importHosts, chooseTheme, showPasswordTool, showKeyTool, showAbout, showUpdate, applySizes, changeFont */
-/* exported renderBroadcast, shortcuts, saveBackup, loadBackup */
+/* exported renderBroadcast, shortcuts, saveBackup, loadBackup, exportSsh */
 
 // ---------- Skriv till alla rutor i fliken ----------
 const terminals = (tab) => leaves(tab.root).filter((t) => !t.rdp);
@@ -245,7 +245,30 @@ async function loadBackup() {
   toast(`Tillagt: ${r.hosts} maskin${r.hosts === 1 ? '' : 'er'} och ${r.commands} kommando${r.commands === 1 ? '' : 'n'}.${r.known ? ` ${r.known} maskiner fanns redan.` : ''}${r.bad ? ` ${r.bad} poster var felaktiga och hoppades över.` : ''}`);
 }
 
-const menuActions = { bigger: () => changeFont(1), smaller: () => changeFont(-1), normal: () => changeFont(0), add: () => editHost(null), import: importHosts, theme: chooseTheme, password: showPasswordTool, files: toggleFiles, find: openFind, commands: showCommands, backup: saveBackup, restore: loadBackup, key: showKeyTool, cert: showCertTool, pfx: showPfxTool, about: showAbout, update: showUpdate };
+// ---------- Export till OpenSSH ----------
+async function exportSsh(ids = null) {
+  const r = await api.call('export:ssh', ids);
+  if (!r) return;
+  const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+  const code = (text) => el('div', { class: 'copyline' }, el('code', {}, text),
+    el('button', { type: 'button', onclick: guard(async () => { await api.call('clipboard:write', text); toast('Kopierat.'); }) }, 'Kopiera'));
+  await showDialog((close) => el('div', {},
+    el('h2', {}, r.file ? `${many(r.count, 'maskin', 'maskiner')} exporterades` : 'Ingenting att exportera'),
+    r.file ? el('p', {}, 'Fil: ', el('code', {}, r.file)) : null,
+    r.extra ? el('p', {}, `${many(r.extra, 'hoppvärd', 'hoppvärdar')} som maskinerna behöver följde med.`) : null,
+    r.rdp ? el('p', {}, `${many(r.rdp, 'RDP-maskin', 'RDP-maskiner')} hoppades över.`) : null,
+    r.skipped.length ? el('div', { class: 'warn' }, el('p', {}, 'De här kunde inte tas med:'), el('ul', { class: 'scroll' }, ...r.skipped.map((s) => el('li', {}, `${s.name}: ${s.why}`)))) : null,
+    r.file ? el('div', {},
+      r.copy ? el('p', {}, '1. Kör det här i WSL för att lägga filen på plats:') : el('p', {}, '1. Lägg filen som ', el('code', {}, '~/.ssh/kogerconnect.conf'), ' i Linux.'),
+      r.copy ? code(r.copy) : null,
+      el('p', {}, '2. Skriv den här raden överst i ', el('code', {}, '~/.ssh/config'), ' (bara första gången):'), code('Include kogerconnect.conf'),
+      el('p', {}, 'Sedan räcker det med ', el('code', {}, 'ssh namnet'), '. Lösenord följer inte med.'),
+      r.keys.length ? el('p', {}, 'Nycklarna följer inte med. De ska finnas här, med ', el('code', {}, 'chmod 600'), ': ', el('code', {}, r.keys.slice(0, 8).join(', ')), r.keys.length > 8 ? ` och ${r.keys.length - 8} till.` : '') : null,
+      r.ppk ? el('p', { class: 'warn' }, `${many(r.ppk, 'nyckel', 'nycklar')} i PuTTY-format (.ppk) måste göras om till OpenSSH-format, till exempel i PuTTYgen.`) : null) : null,
+    el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: () => close(null) }, 'Klar'))), true);
+}
+
+const menuActions = { bigger: () => changeFont(1), smaller: () => changeFont(-1), normal: () => changeFont(0), add: () => editHost(null), import: importHosts, theme: chooseTheme, password: showPasswordTool, files: toggleFiles, find: openFind, commands: showCommands, backup: saveBackup, export: () => exportSsh(), restore: loadBackup, key: showKeyTool, cert: showCertTool, pfx: showPfxTool, about: showAbout, update: showUpdate };
 api.on('menu', (a) => { if (!$('dialog').open) guard(menuActions[a])(); });
 
 const shortcuts = { KeyF: openFind, KeyP: showCommands, KeyB: toggleFiles };

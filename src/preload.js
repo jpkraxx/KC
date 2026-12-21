@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const CALLS = ['hosts:list', 'hosts:save', 'hosts:fav', 'hosts:env', 'hosts:delete', 'hosts:groups', 'import:scan', 'import:file', 'import:apply', 'rdp:open', 'settings:view', 'settings:folded',
   'status:check', 'app:info', 'settings:theme', 'settings:sizes', 'update:check', 'update:install', 'update:page', 'session:open', 'clipboard:read', 'clipboard:write', 'clipboard:secret', 'key:create', 'cert:create', 'pfx:files', 'pfx:create',
   'files:list', 'files:mkdir', 'files:rename', 'files:delete', 'files:cancel', 'files:download', 'files:pick', 'files:send', 'files:dragout', 'local:list',
-  'commands:list', 'commands:save', 'commands:delete', 'backup:save', 'backup:load'];
+  'commands:list', 'commands:save', 'commands:delete', 'backup:save', 'backup:load', 'export:ssh'];
 const SENDS = ['rdp:data', 'rdp:ack', 'rdp:ready', 'window:full', 'session:write', 'session:resize', 'session:ack', 'session:close', 'prompt:reply'];
 const EVENTS = ['rdp:data', 'window:full', 'session:status', 'session:data', 'session:open', 'session:end', 'status', 'prompt', 'prompt:cancel', 'menu', 'files:progress'];
 

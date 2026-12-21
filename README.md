@@ -30,6 +30,7 @@ Extra features:
 - Grupper i flera nivåer, som i mRemoteNG.
 - Inloggning på översta nivån eller per grupp, som maskinerna under ärver.
 - Grupper och enskilda maskiner kan märkas som produktion eller test. Produktion får röd ram, och appen frågar innan sparade kommandon körs.
+- Export till SSH-config för WSL och Linux, hela listan eller en grupp.
 - Säkerhetskopia av listan, utan lösenord.
 
 **Filer**

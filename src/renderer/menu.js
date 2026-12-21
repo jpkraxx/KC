@@ -1,5 +1,5 @@
 'use strict';
-/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf */
+/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf, exportSsh */
 /* exported showMenu, tabMenu, paneMenu, terminalMenu, hostMenu, groupMenu, topMenu */
 // Snabbmenyer. En rad är { text, run, key, off, danger }, och null är en avdelare.
 
@@ -198,6 +198,7 @@ function groupMenu(e, name) {
     own && { text: 'Ny undergrupp …', run: () => editGroup(null, name + SEP) },
     own && { text: 'Redigera grupp och inloggning …', run: () => editGroup(name) },
     own && { text: 'Märk produktion och test …', run: () => markHosts(name) },
+    { text: 'Exportera till SSH-config …', off: !under.some((h) => h.protocol !== 'rdp'), run: () => exportSsh(under.map((h) => h.id)) },
     null,
     { text: isFolded(name) ? 'Fäll ut' : 'Fäll ihop', run: () => toggleFold(name) },
     ...foldRows(),
@@ -208,6 +209,7 @@ const topMenu = (e) => showMenu(e, [
   { text: 'Ny maskin …', run: () => editHost(null) },
   { text: 'Ny grupp …', off: !hosts.length, run: () => editGroup(null) },
   { text: 'Importera …', run: importHosts },
+  { text: 'Exportera till SSH-config …', off: !hosts.length, run: () => exportSsh() },
   null,
   { text: 'Gemensam inloggning …', off: !hosts.length, run: editTop },
   { text: 'Märk produktion och test …', off: !hosts.length, run: () => markHosts('') },

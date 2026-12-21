@@ -1,14 +1,14 @@
 {
   "name": "kogerconnect",
   "productName": "KogerConnect",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "SSH och RDP på ett ställe",
   "main": "src/main.js",
   "desktopName": "kogerconnect.desktop",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/parse.test.js test/ssh.test.js test/update.test.js test/keygen.test.js test/files.test.js test/backup.test.js test/cert.test.js test/pfx.test.js test/mremote.test.js test/rdp.test.js test/groups.test.js test/migrate.test.js",
+    "test": "node --test test/parse.test.js test/ssh.test.js test/update.test.js test/keygen.test.js test/files.test.js test/backup.test.js test/cert.test.js test/pfx.test.js test/mremote.test.js test/rdp.test.js test/groups.test.js test/migrate.test.js test/sshconfig.test.js",
     "build": "node scripts/build.js"
   },
   "dependencies": {

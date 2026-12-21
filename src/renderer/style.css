@@ -233,3 +233,5 @@ body.has-full .grip, body.has-full .bar { visibility: hidden; }
 :not(.xterm *)::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid transparent; background-clip: padding-box; border-radius: 99px; }
 :not(.xterm *)::-webkit-scrollbar-thumb:hover { background-color: var(--dim); }
 :not(.xterm *)::-webkit-scrollbar-corner { background: none; }
+.copyline { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; }
+.copyline code { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); overflow-wrap: anywhere; user-select: text; }
