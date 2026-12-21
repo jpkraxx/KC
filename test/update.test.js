@@ -1,0 +1,34 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { checkUpdate, downloadUpdate, signManifest, isNewer } = require('../src/update');
+
+test('uppdatering: signatur, checksumma och versionsjämförelse', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshupd-'));
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const cfg = { source: dir, publicKey: publicKey.export({ type: 'spki', format: 'pem' }) };
+  const exe = Buffer.from('installationsfil');
+  const m = signManifest({ version: '0.10.0', file: 'Setup-0.10.0.exe', sha256: crypto.createHash('sha256').update(exe).digest('hex'), size: exe.length, notes: 'Nytt' }, privateKey);
+  const put = (x) => fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(x));
+  put(m);
+  fs.writeFileSync(path.join(dir, m.file), exe);
+  const r = await checkUpdate(cfg, '0.9.0');
+  assert.ok(r.newer);
+  assert.deepStrictEqual(fs.readFileSync(await downloadUpdate(cfg, r.manifest, path.join(dir, 'ut'))), exe);
+  assert.equal((await checkUpdate(cfg, '0.10.0')).newer, false);
+  fs.writeFileSync(path.join(dir, m.file), 'x'.repeat(1000));
+  await assert.rejects(downloadUpdate(cfg, r.manifest, path.join(dir, 'ut2')), /för stor/);
+  fs.writeFileSync(path.join(dir, m.file), 'elak fil');
+  await assert.rejects(downloadUpdate(cfg, r.manifest, path.join(dir, 'ut2')), /skadad/);
+  assert.ok(!fs.existsSync(path.join(dir, 'ut2')));
+  put({ ...m, version: '9.9.9' });
+  await assert.rejects(checkUpdate(cfg, '0.9.0'), /signatur/);
+  await assert.rejects(checkUpdate({ ...cfg, source: 'http://x' }, '0.9.0'), /https/);
+  assert.equal((await checkUpdate({ source: '' }, '0.9.0')).configured, false);
+  assert.ok(isNewer('1.0.0', '0.99.99') && !isNewer('0.9.0', '0.10.0'));
+  fs.rmSync(dir, { recursive: true });
+});

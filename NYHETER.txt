@@ -1,0 +1,25 @@
+Appen heter nu KogerConnect och har en ny ikon. Maskiner, lösenord och inställningar följer med.
+Rundade flikar, rutor, knappar och dialoger, och tunnare rullningslister.
+Snabbmenyer med höger musknapp på flikar, rutor, maskiner, grupper, filer och textfält. I terminalen: Skift och högerklick.
+Grupper går att fälla ihop, flikar att döpa om och maskiner att duplicera.
+Rättat: skapade lösenord rensas nu ur urklipp efter en minut.
+Inloggning på översta nivån eller per grupp, som maskinerna under ärver, som i mRemoteNG.
+Grupper i flera nivåer visas som ett träd.
+Windows-maskiner med RDP, i flikar och rutor bredvid SSH. Välj Alla, SSH eller RDP ovanför listan.
+Import från mRemoteNG och .rdp-filer, med grupper. Lösenorden kan tas med som tillval.
+Appen finns även för Linux och Mac.
+Dra och släpp filer mellan datorn och servern, i appen eller till och från Utforskaren.
+Alla rutor går att göra större och mindre med tydliga handtag, och texten i terminalen med Ctrl och + eller -.
+PFX-verktyget läser även .p7b-filer från utfärdaren.
+Skapa PFX-filer av nyckel och certifikat, till exempel för IIS.
+Skapa TLS-certifikat under Verktyg: ansökan (CSR) eller självsignerat.
+Filer: bläddra på servern och skicka, hämta, byt namn och ta bort.
+Sparade kommandon, sök i terminalen och skriv till alla rutor samtidigt.
+Grupper kan märkas som produktion, med röd ram och fråga innan kommandon körs.
+Portvidarebefordran per maskin.
+Säkerhetskopia av maskinlistan, utan lösenord.
+Skapa lösenord och SSH-nycklar under Verktyg.
+Välj tema under Visa.
+Grupper går att skapa, byta namn på, ändra och ta bort. Maskiner kan dras mellan grupper.
+Rutan stängs när du loggar ut med exit.
+Dela fliken i flera rutor, bredvid och under varandra.

@@ -1,0 +1,27 @@
+{
+  "name": "kogerconnect",
+  "productName": "KogerConnect",
+  "version": "0.14.0",
+  "description": "SSH och RDP på ett ställe",
+  "main": "src/main.js",
+  "desktopName": "kogerconnect.desktop",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/parse.test.js test/ssh.test.js test/update.test.js test/keygen.test.js test/files.test.js test/backup.test.js test/cert.test.js test/pfx.test.js test/mremote.test.js test/rdp.test.js test/groups.test.js test/migrate.test.js",
+    "build": "node scripts/build.js"
+  },
+  "dependencies": {
+    "@devolutions/iron-remote-desktop": "0.12.1",
+    "@devolutions/iron-remote-desktop-rdp": "0.9.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/xterm": "^6.0.0",
+    "ssh2": "^2.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  },
+  "author": "Pilen Productions"
+}
