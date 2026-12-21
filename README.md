@@ -47,7 +47,7 @@ Extra features:
 
 ## Installera
 
-Färdiga paket läggs under [Releases](https://github.com/jpkraxx/KC/releases) när de publiceras. Annars kan du bygga själv, se nedan. Allt som behövs ingår i Windows-versionerna, så inget annat behöver installeras.
+Hämta den senaste versionen under [Releases](https://github.com/jpkraxx/KC/releases/latest), eller bygg själv, se nedan. Allt som behövs ingår i Windows-versionerna, så inget annat behöver installeras.
 
 | System | Fil | Kommentar |
 |---|---|---|
@@ -60,12 +60,16 @@ Färdiga paket läggs under [Releases](https://github.com/jpkraxx/KC/releases) n
 Appen är inte kodsignerad, så Windows SmartScreen kan varna vid installationen. Jämför filens SHA-256 med `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\KogerConnect-Setup-0.14.0.exe
+Get-FileHash .\KogerConnect-Setup-0.14.1.exe
 ```
 
 Linux- och Mac-paketen byggs automatiskt men är **inte provkörda** än.
 
 Appen hette tidigare SSH-hanteraren. I Windows tar den över maskiner, lösenord och inställningar från den gamla versionen vid första starten.
+
+### Uppdatera
+
+Välj **Hjälp → Sök efter uppdateringar**. Den installerade Windows-versionen hämtar och installerar den nya själv. Den portabla versionen samt Linux och Mac visar vägen till nedladdningssidan. Version 0.14.0 och äldre saknar adressen och behöver uppdateras för hand en gång.
 
 ## Kom igång
 
@@ -91,7 +95,7 @@ I en RDP-ruta går tangenterna till servern. Ctrl+Skift+K tar dig ur den, till m
 - Serverns nyckel eller certifikat måste godkännas första gången, och appen varnar om det ändras. Ett ärvt lösenord skickas aldrig till en ny eller ändrad server utan ditt godkännande.
 - Gränssnittet körs isolerat i en sandlåda utan åtkomst till filer och system. RDP öppnar ingen lokal port.
 - Skapade lösenord rensas ur urklipp efter en minut. Windows urklippshistorik (Win+V) kan ändå ha sparat dem.
-- Uppdateringar är signerade med Ed25519, och en ändrad fil avvisas. Ingen uppdateringsadress är inställd än, så appen söker inte efter nya versioner.
+- Uppdateringar är signerade med Ed25519, och en ändrad fil avvisas. Appen kontaktar GitHub bara när du själv väljer **Hjälp → Sök efter uppdateringar**.
 
 ## Begränsningar
 
@@ -112,7 +116,7 @@ npm test
 
 - NSIS uppackat i `.tools/nsis`
 - Electron för Linux och Mac, hämtas med `node scripts/fetch-electron.js`
-- en egen Ed25519-nyckel för uppdateringar i `~/.ssh-hanteraren/update-private.pem`, eller en annan sökväg i `SSHH_SIGN_KEY`. Den publika delen ska stå i `src/update-config.json`.
+- en egen Ed25519-nyckel för uppdateringar i `~/.ssh-hanteraren/update-private.pem`, eller en annan sökväg i `SSHH_SIGN_KEY`. Den publika delen ska stå i `src/update-config.json`, tillsammans med adressen till dina egna uppdateringar.
 
 ## Byggd med
 

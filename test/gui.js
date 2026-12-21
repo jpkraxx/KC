@@ -10,6 +10,7 @@ const { startServer, remotePath, hasSftp } = require('./server');
 const shots = process.argv[process.argv.length - 1];
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'sshgui-')));
 process.env.APPDATA = app.getPath('userData'); // så att användarens egen mRemoteNG-fil inte läses
+require('../src/update-config.json').source = ''; // testet ska inte gå ut på nätet
 require('../src/main');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

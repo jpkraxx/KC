@@ -1107,9 +1107,9 @@ async function showUpdate() {
     } }, 'Uppdatera och starta om');
     return el('div', {}, el('h2', {}, `Version ${u.version} finns`), el('p', {}, `Du har ${u.current}.`),
       u.notes ? el('p', { class: 'notes' }, u.notes) : null,
-      u.manual ? el('p', {}, 'Hämta den nya versionen där du hämtade den här, stäng appen och ersätt den gamla. Dina maskiner finns kvar.') : null,
+      u.manual ? el('p', {}, 'Hämta den nya versionen från nedladdningssidan, stäng appen och ersätt den gamla. Dina maskiner finns kvar.') : null,
       !u.manual && sessions.some((t) => t.id) ? el('p', { class: 'warn' }, 'Öppna sessioner stängs när appen uppdateras.') : null,
-      error, el('div', { class: 'buttons' }, later, u.manual ? null : go));
+      error, el('div', { class: 'buttons' }, later, u.manual ? el('button', { class: 'primary', onclick: () => api.call('update:page') }, 'Öppna nedladdningssidan') : go));
   });
   return undefined;
 }

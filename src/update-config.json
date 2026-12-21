@@ -1,4 +1,5 @@
 {
-  "source": "",
+  "source": "https://github.com/jpkraxx/KC/releases/latest/download",
+  "page": "https://github.com/jpkraxx/KC/releases/latest",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAS9vVlLkEFmpEOSYs2eSuje7CQEyWLI1KNi5x8rGSk44=\n-----END PUBLIC KEY-----\n"
 }

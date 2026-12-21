@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, clipboard, Menu, nativeTheme, session: webSession, net: webNet } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, clipboard, Menu, nativeTheme, session: webSession, net: webNet, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs');
@@ -568,6 +568,7 @@ const handlers = {
     pendingUpdate = info.newer && !manual ? manifest : null;
     return { ...info, manual };
   },
+  'update:page': () => shell.openExternal(updateConfig.page),
   'update:install': async () => {
     if (!pendingUpdate) throw new Error('Ingen uppdatering är vald.');
     if (installing) throw new Error('Uppdateringen hämtas redan.');
