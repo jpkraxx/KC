@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { signManifest } = require('../src/update');
 const packageUnix = require('./package-unix');
+const { buildHelper } = require('./session-helper');
 
 const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist');
@@ -25,6 +26,7 @@ const keep = /^\/(src|assets|node_modules|package\.json)(\/|$)/;
     appCopyright: 'Pilen Productions',
     win32metadata: { CompanyName: 'Pilen Productions', FileDescription: 'KogerConnect', ProductName: 'KogerConnect' },
   });
+  buildHelper(path.join(out, 'resources'));
   // Licenstexter för det som följer med (Electrons egna filer ligger redan i mappen)
   const licenses = [];
   const extra = (rel) => path.join(__dirname, 'licenses', `${rel.split(/[\\/]/)[1]}.txt`); // för paket som saknar egen licensfil

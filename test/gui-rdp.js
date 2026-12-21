@@ -17,6 +17,11 @@ app.setPath('userData', path.join(tmp, 'data'));
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 process.env.APPDATA = tmp; // så att testet inte läser användarens egen mRemoteNG-fil
+// Servern för utloggning är låtsad. Riktiga sessioner rörs aldrig av testet.
+const winSession = require('../src/winsession');
+const server = { list: async () => { throw new Error('Servern svarar inte (brandvägg).'); }, calls: [] };
+winSession.list = (exe, host, login) => server.list(host, login);
+winSession.logoff = async (exe, host, login, s) => { server.calls.push([host.name, login.user, s.id]); return server.answer; };
 require('../src/main');
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -251,6 +256,7 @@ app.whenReady().then(async () => {
     assert.ok(await js(`[...document.querySelectorAll('.menu button')].some(b => b.textContent === 'Logga ut …')`), 'finns i maskinlistan');
     await js(`openMenu.close(); void logOut([bye])`);
     await dialogHas('Logga ut från win-c?');
+    await dialogHas('brandvägg');
     await shot('rdp-10-loggaut');
     await click('Avbryt');
     await closed();
@@ -263,6 +269,46 @@ app.whenReady().then(async () => {
     assert.equal(await js(`sent[byeId].keys.join(' ')`), '+e05b +13 -13 -e05b +26 -26 +18 -18 +22 -22 +18 -18 +21 -21 +21 -21 +1c -1c');
     await js(`sent[byeId].end('logged off by user')`);
     await until(`sessions.length === 3 && !sessions.includes(bye)`);
+    // Svarar servern väljer man session, och inget skrivs i rutan. Andras sessioner visas inte.
+    server.list = async () => [['eva', 'TEST', 2, true], ['eva', 'TEST', 5, false], ['bo', 'TEST', 6, true]].map(([user, domain, id, active]) => ({ user, domain, id, active, logon: '134418203207477555' }));
+    server.answer = 'done';
+    await open('win-c');
+    await until(`sessions.length === 4 && active.live`);
+    await js(`window.bye = active; window.byeId = active.id; void logOut([bye])`);
+    await dialogHas('flera sessioner');
+    assert.deepEqual(await js(`[...$('dialog').querySelectorAll('input[type=radio]')].map(r => r.checked)`), [true, false]);
+    await shot('rdp-11-valj-session');
+    await js(`$('dialog').querySelectorAll('input[type=radio]')[1].click()`);
+    await click('Logga ut');
+    await until(`$('toast').textContent === 'Du är utloggad från win-c.'`);
+    assert.deepEqual(server.calls, [['win-c', 'eva', 5]]);
+    assert.deepEqual(await js(`sent[byeId].keys`), []);
+    await js(`sent[byeId].end('logged off by user')`);
+    await until(`sessions.length === 3 && !sessions.includes(bye)`);
+    // Utan anslutning går det också, från maskinlistan. Där finns inget reservsätt.
+    server.list = async () => [{ user: 'eva', domain: 'TEST', id: 7, active: false, logon: '134418203207477555' }];
+    await js(`void logOutWindows(hosts.find(h => h.name === 'win-c'), [])`);
+    await dialogHas('TEST\\eva, frånkopplad');
+    await shot('rdp-12-en-session');
+    await click('Logga ut');
+    await until(`!$('dialog').open`);
+    for (let i = 0; i < 30 && server.calls.length < 2; i++) await sleep(50);
+    assert.deepEqual(server.calls.at(-1), ['win-c', 'eva', 7]);
+    await assert.rejects(js(`api.call('rdp:logoff', hosts.find(h => h.name === 'win-c').id, 0)`), 'listan gäller bara en gång');
+    server.list = async () => [];
+    await js(`void logOutWindows(hosts.find(h => h.name === 'win-c'), [])`);
+    await dialogHas('ingen session för ditt konto');
+    await click('Stäng');
+    await closed();
+    // Klick i listan går till den öppna sessionen, och ansluter igen om den är avslutad
+    const row = (n) => js(`[...document.querySelectorAll('#hosts .host .open')].find(b => b.textContent.includes('${n}')).click()`);
+    await js(`activate(sessions[0])`);
+    await row('win-b');
+    assert.deepEqual(await js(`[sessions.length, active.host.name]`), [3, 'win-b']);
+    await flik('Koppla från');
+    await until(`sessions[2].ended`);
+    await row('win-c');
+    await until(`sessions.length === 3 && active === sessions[2] && active.live`);
     // Dela: storleken följer rutan, och SSH-knapparna göms
     await js(`(() => { const [a, b] = sessions; detach(b); attach(a, 'row', b); activate(b); })()`);
     await until(`sent[sessions[1].id].sizes.length > 0`);

@@ -156,7 +156,7 @@ function renderHosts() {
       const prod = isMarked(h);
       section.append(el('div', { class: `host${searching && first ? ' hit' : ''}${prod ? ' prod' : ''}`, draggable: true, oncontextmenu: (e) => hostMenu(e, h),
         ondragstart: (e) => { dragged = h; e.dataTransfer.setData('text/plain', h.name); e.dataTransfer.effectAllowed = 'move'; }, ondragend: () => { dragged = null; } },
-        el('button', { class: 'open', title: `Anslut till ${h.host}`, onclick: () => openTab(h) },
+        el('button', { class: 'open', title: `Anslut till ${h.host}`, onclick: () => goTo(h) },
           el('span', { class: `dot ${st === undefined ? '' : st ? 'up' : 'down'}`, title: st === undefined ? 'Status okänd' : st ? 'Svarar' : 'Svarar inte' }),
           el('span', { class: 'label' }, el('span', { class: 'name' }, h.name), el('span', { class: 'addr' }, address(h))),
           h.protocol === 'rdp' && view === 'all' ? el('small', { class: 'kind' }, 'RDP') : null),
@@ -857,6 +857,15 @@ function ended(t, message) {
 
 const openTab = (host) => openSession(host, newTab);
 
+/** Klick i maskinlistan. RDP går till den öppna sessionen, och ansluter igen om den är avslutad. SSH öppnar en till. */
+function goTo(host) {
+  const mine = host.protocol === 'rdp' ? sessions.filter((t) => t.rdp && t.host.id === host.id) : [];
+  const t = mine.find((x) => x === active) || mine.find((x) => !x.ended) || mine[0];
+  if (!t) { openTab(host); return; }
+  activate(t);
+  if (t.ended) guard(connect)(t); else t.term.focus();
+}
+
 function makePane(t, box, ...tools) {
   t.pane = el('div', { class: 'pane', onfocusin: () => { if (active !== t) activate(t); } },
     el('div', { class: 'caption', onmousedown: () => activate(t), oncontextmenu: (e) => paneMenu(e, t) }, el('span', {}, t.host.name), ...tools,
@@ -1138,7 +1147,7 @@ $('search').addEventListener('input', renderHosts);
 $('search').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     const first = orderedGroups().find((g) => g[1].length)?.[1][0];
-    if (first) { $('search').value = ''; renderHosts(); openTab(first); }
+    if (first) { $('search').value = ''; renderHosts(); goTo(first); }
   } else if (e.key === 'Escape') { $('search').value = ''; renderHosts(); focusActive(); }
 });
 $('add').addEventListener('click', guard(() => editHost(null)));

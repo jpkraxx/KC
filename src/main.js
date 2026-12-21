@@ -4,6 +4,7 @@ const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { scanAll, readKeyFile, parseImport, MREMOTE_MAX } = require('./importers');
 const { makeBackup, readBackup, cleanCommand } = require('./backup');
@@ -22,6 +23,7 @@ const { openRdp } = require('./rdp');
 const { openSession } = require('./ssh');
 const { tidy } = require('./tidy');
 const { checkUpdate, downloadUpdate } = require('./update');
+const winSession = require('./winsession');
 const updateConfig = require('./update-config.json');
 const { version } = require('../package.json');
 
@@ -202,6 +204,26 @@ async function clearSecret() {
   const secret = copiedSecret;
   copiedSecret = null;
   if (secret !== null && await clipboard.readText() === secret) clipboard.clear();
+}
+
+// ---------- Utloggning i Windows ----------
+let listed = null;
+const helperPath = () => path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '..', '.tools'), 'KogerConnect-sessioner.exe');
+
+/** Servern, kontot som ska loggas ut, och inloggningen mot servern. En öppen session använder samma konto som den loggade in med. */
+async function signOutTarget(id, hostId) {
+  if (!isWin) throw new Error('Det går bara från Windows.');
+  const saved = hosts.data.find((h) => h.id === hostId);
+  if (!saved || saved.protocol !== 'rdp') throw new Error('Maskinen finns inte längre.');
+  checkSupported(saved);
+  const host = withLogin(saved, logins.data);
+  const open = id ? await sessions.get(id)?.login : null;
+  if (open) return { host, account: { user: open.username, domain: open.domain }, login: { user: open.username, domain: open.domain, password: open.password } };
+  // Lösenordet skickas bara till en server som användaren redan har godkänt
+  if (!known.data[`rdp:${host.host.toLowerCase()}:${host.port}`]) throw new Error('Anslut till maskinen en gång först, så att servern är godkänd.');
+  if (!host.user) return { host, account: { user: os.userInfo().username, domain: process.env.USERDOMAIN || '' }, login: null };
+  const password = secrets.get(host.pwId !== undefined ? host.pwId : `pw:${host.id}`);
+  return { host, account: { user: host.user, domain: host.domain }, login: password ? { user: host.user, domain: host.domain || '', password } : null };
 }
 
 // ---------- Filer ----------
@@ -571,6 +593,19 @@ const handlers = {
     }));
   },
   // Ger inloggningen till fönstret när servern är godkänd. Vid fel kommer i stället session:end.
+  // Bara det som nyss listades går att logga ut, och aldrig någon annans session
+  'rdp:sessions': async (id, hostId) => {
+    const target = await signOutTarget(id, hostId);
+    const found = winSession.mine(await winSession.list(helperPath(), target.host, target.login), target.account);
+    listed = { hostId, target, found };
+    return found.map((s) => ({ name: s.domain ? `${s.domain}\\${s.user}` : s.user, active: s.active, since: winSession.logonMs(s) }));
+  },
+  'rdp:logoff': async (hostId, n) => {
+    const now = listed;
+    listed = null;
+    if (!now || now.hostId !== hostId || !Number.isInteger(n) || !now.found[n]) throw new Error('Listan över sessioner är gammal. Försök igen.');
+    return winSession.logoff(helperPath(), now.target.host, now.target.login, now.found[n]);
+  },
   'rdp:open': (id, hostId, retry) => {
     if (!/^[0-9a-f-]{36}$/.test(id) || sessions.has(id)) throw new Error('Ogiltig session.');
     const host = hosts.data.find((h) => h.id === hostId);

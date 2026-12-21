@@ -22,7 +22,7 @@ Extra features:
 **Anslutningar**
 - SSH-terminal och Windows fjärrskrivbord (RDP) i samma fönster, i flikar och i delade rutor.
 - Hoppvärdar och portvidarebefordran för SSH.
-- Logga ut från servern med höger musknapp på fliken eller maskinen.
+- Logga ut från servern med höger musknapp på fliken eller maskinen, även när du inte är ansluten.
 - Skriv samma sak i alla rutor i en flik samtidigt.
 - Sparade kommandon och sökning i terminalen.
 

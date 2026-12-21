@@ -1,5 +1,5 @@
 'use strict';
-/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf, exportSsh, signOut */
+/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, goTo, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf, exportSsh, signOut */
 /* exported showMenu, tabMenu, paneMenu, terminalMenu, hostMenu, groupMenu, topMenu */
 // Snabbmenyer. En rad är { text, run, key, off, danger }, och null är en avdelare.
 
@@ -65,17 +65,59 @@ function disconnect(t) {
   }
 }
 
+const isWindows = api.platform === 'win32';
+
 /** Avslutar sessionen på servern. I SSH avslutas skalet när anslutningen stängs. */
 async function logOut(list) {
-  const windows = list.filter((t) => t.rdp && t.live);
-  const names = [...new Set(windows.map((t) => t.host.name))].join(', ');
-  if (windows.length && !await confirmBox(`Logga ut från ${names}?`, 'Programmen på servern stängs, och det som inte är sparat kan gå förlorat. Appen öppnar Kör på servern och skriver logoff. Servern får inte vara låst.', 'Logga ut', true)) return;
-  for (const t of list) {
-    if (!sessions.includes(t)) continue;
-    if (!t.rdp) closeSession(t); else if (t.live) guard(signOut)(t);
-  }
+  for (const t of list) if (!t.rdp && sessions.includes(t)) closeSession(t);
+  const windows = list.filter((t) => t.rdp);
+  if (windows.length) await logOutWindows(windows[0].host, windows);
 }
-const canLogOut = (t) => (t.rdp ? !!t.live : !!t.id);
+
+/** Frågar servern vilka sessioner kontot har, låter användaren välja och loggar ut. Går det inte så finns Kör i rutan kvar. */
+async function logOutWindows(host, list) {
+  const live = () => list.filter((t) => t.live && sessions.includes(t));
+  let found = null;
+  let why = '';
+  if (isWindows) {
+    toast(`Frågar ${host.name} efter dina sessioner …`);
+    try { found = await api.call('rdp:sessions', live()[0]?.id || null, host.id); } catch (e) { why = e.message; }
+    if (found && !found.length) why = 'Servern visar ingen session för ditt konto.';
+  }
+  if (!found?.length) { await logOutByKeys(host, live(), why); return; }
+  const pick = await chooseSession(host, found);
+  if (pick === null || pick === undefined) return;
+  const leaving = live();
+  for (const t of leaving) t.leaving = true; // rutan stängs när servern avslutar den
+  let result;
+  try { result = await api.call('rdp:logoff', host.id, pick); } finally {
+    setTimeout(() => { for (const t of leaving) if (t.live) t.leaving = false; }, result === 'done' ? 5000 : 0);
+  }
+  toast({ done: `Du är utloggad från ${host.name}.`, gone: `Sessionen på ${host.name} fanns inte längre.` }[result] || `${host.name} loggar ut, men är inte klar än. Ett program kan vänta på svar.`);
+}
+
+const LOSS = 'Programmen på servern stängs, och det som inte är sparat kan gå förlorat.';
+const chooseSession = (host, found) => showDialog((close) => {
+  const cancel = el('button', { type: 'button', onclick: () => close(null) }, 'Avbryt');
+  setTimeout(() => cancel.focus());
+  const text = (s) => `${s.name}, ${s.active ? 'aktiv' : 'frånkopplad'}, inloggad ${new Date(s.since).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })}`;
+  const first = Math.max(0, found.findIndex((s) => s.active));
+  const choices = found.map((s, i) => el('input', { type: 'radio', name: 'session', checked: i === first }));
+  return el('form', { onsubmit: (e) => { e.preventDefault(); close(choices.findIndex((c) => c.checked)); } }, el('h2', {}, `Logga ut från ${host.name}?`),
+    ...(found.length === 1 ? [el('p', {}, text(found[0]))] : [el('p', {}, 'Ditt konto har flera sessioner på servern. Välj vilken som ska loggas ut.'), ...found.map((s, i) => el('label', { class: 'check' }, choices[i], text(s)))]),
+    el('p', {}, LOSS), el('div', { class: 'buttons' }, cancel, el('button', { class: 'danger' }, 'Logga ut')));
+});
+
+async function logOutByKeys(host, live, why) {
+  if (!live.length) {
+    await showDialog((close) => el('div', {}, el('h2', {}, `${host.name} kunde inte loggas ut`), el('p', {}, why), el('p', {}, 'Anslut till maskinen och välj Logga ut igen, så kan appen göra det i rutan.'),
+      el('div', { class: 'buttons' }, el('button', { type: 'button', class: 'primary', onclick: () => close(null) }, 'Stäng'))));
+    return;
+  }
+  if (!await confirmBox(`Logga ut från ${host.name}?`, `${why ? `${why} ` : ''}Appen kan i stället öppna Kör i rutan och skriva logoff. Skärmen på servern får inte vara låst. ${LOSS}`, 'Logga ut', true)) return;
+  for (const t of live) if (t.live && sessions.includes(t)) guard(signOut)(t);
+}
+const canLogOut = (t) => (t.rdp ? isWindows || !!t.live : !!t.id);
 const logOutText = (list) => (list.some((t) => t.rdp) ? 'Logga ut …' : 'Logga ut');
 
 function reconnect(t) {
@@ -177,12 +219,12 @@ function hostMenu(e, h) {
   const open = sessions.filter((t) => t.host.id === h.id);
   const beside = (dir) => () => { const t = active; if (t) openSession(h, (n) => attach(t, dir, n)); };
   showMenu(e, [
-    { text: 'Anslut', run: () => openTab(h) },
+    { text: h.protocol === 'rdp' && open.length ? 'Öppna en till i ny flik' : 'Anslut', run: () => openTab(h) },
     { text: 'Anslut bredvid den aktiva rutan', off: !active, run: beside('row') },
     { text: 'Anslut under den aktiva rutan', off: !active, run: beside('col') },
     open.length > 0 && { text: open.length > 1 ? `Visa den öppna sessionen (${open.length})` : 'Visa den öppna sessionen', run: () => { if (sessions.includes(open[0])) activate(open[0]); } },
     open.some((t) => t.id) && { text: 'Koppla från', run: () => { for (const t of open) if (sessions.includes(t)) disconnect(t); } },
-    open.some(canLogOut) && { text: logOutText(open), run: () => logOut(open.filter(canLogOut)) },
+    open.some(canLogOut) ? { text: logOutText(open), run: () => logOut(open.filter(canLogOut)) } : isWindows && h.protocol === 'rdp' && { text: 'Logga ut …', run: () => logOutWindows(h, []) },
     null,
     { text: 'Redigera …', run: () => editHost(h) },
     { text: 'Duplicera …', run: () => editHost(h, { copy: true }) },
@@ -198,7 +240,7 @@ function hostMenu(e, h) {
 
 async function openAll(list) {
   if (list.length > 1 && !await confirmBox(`Ansluta till ${list.length} maskiner?`, `Varje maskin öppnas i en egen flik: ${list.slice(0, 15).map((h) => h.name).join(', ')}${list.length > 15 ? ' med flera' : ''}.`, 'Anslut')) return;
-  for (const h of list) openTab(h);
+  for (const h of list) goTo(h);
 }
 
 const foldRows = () => [{ text: 'Fäll ihop alla grupper', run: () => foldAll(true) }, { text: 'Fäll ut alla grupper', run: () => foldAll(false) }];
