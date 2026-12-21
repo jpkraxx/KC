@@ -1,5 +1,5 @@
 'use strict';
-/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands */
+/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf */
 /* exported showMenu, tabMenu, paneMenu, terminalMenu, hostMenu, groupMenu, topMenu */
 // Snabbmenyer. En rad är { text, run, key, off, danger }, och null är en avdelare.
 
@@ -171,6 +171,7 @@ function hostMenu(e, h) {
     null,
     { text: 'Redigera …', run: () => editHost(h) },
     { text: 'Duplicera …', run: () => editHost(h, { copy: true }) },
+    ...[['prod', 'Märk som produktion'], ['test', 'Märk som test'], ['', 'Märk som gruppen']].filter(([v]) => (v ? envOf(h) !== v : h.env)).map(([v, text]) => ({ text, run: async () => { await api.call('hosts:env', { [h.id]: v }); await loadHosts(); } })),
     { text: h.fav ? 'Ta bort från favoriter' : 'Lägg till i favoriter', run: async () => { await api.call('hosts:fav', h.id); await loadHosts(); } },
     null,
     { text: 'Kopiera namn', run: () => copyText(h.name, 'Namnet') },
@@ -196,6 +197,7 @@ function groupMenu(e, name) {
     name !== FAV && { text: 'Ny maskin i gruppen …', run: () => editHost(null, { group: own ? name : '' }) },
     own && { text: 'Ny undergrupp …', run: () => editGroup(null, name + SEP) },
     own && { text: 'Redigera grupp och inloggning …', run: () => editGroup(name) },
+    own && { text: 'Märk produktion och test …', run: () => markHosts(name) },
     null,
     { text: isFolded(name) ? 'Fäll ut' : 'Fäll ihop', run: () => toggleFold(name) },
     ...foldRows(),
@@ -208,6 +210,7 @@ const topMenu = (e) => showMenu(e, [
   { text: 'Importera …', run: importHosts },
   null,
   { text: 'Gemensam inloggning …', off: !hosts.length, run: editTop },
+  { text: 'Märk produktion och test …', off: !hosts.length, run: () => markHosts('') },
   null,
   ...foldRows().map((r) => ({ ...r, off: !hosts.length })),
 ]);

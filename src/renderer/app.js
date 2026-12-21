@@ -1,5 +1,5 @@
 'use strict';
-/* global Terminal, FitAddon, SearchAddon, THEMES, api, renderBroadcast, syncFiles, shortcuts, fitted, changeFont, openRdp, connectRdp, rdpEnded */
+/* global Terminal, FitAddon, SearchAddon, THEMES, api, renderBroadcast, syncFiles, shortcuts, fitted, changeFont, openRdp, connectRdp, rdpEnded, isMarked, envSelect, envOfGroup */
 const $ = (id) => document.getElementById(id);
 
 function el(tag, props = {}, ...children) {
@@ -49,6 +49,7 @@ const field = (label, input) => el('label', { class: 'field' }, el('span', {}, l
 // ---------- Maskinlista ----------
 let hosts = [];
 let marked = []; // grupper som är produktion
+let unmarked = []; // undergrupper som är test, även om gruppen ovanför är produktion
 let view = 'all'; // all, ssh eller rdp
 let logins = []; // grupper med egen inloggning: { path, user, domain, hasPassword }
 let canEncrypt = true;
@@ -144,7 +145,7 @@ function renderHosts() {
     const depth = name === FAV ? 0 : Math.min(name.split(SEP).length - 1, 5);
     const section = el('section', { class: depth ? 'sub' : '' }, el('h2', { oncontextmenu: (e) => groupMenu(e, name) },
       el('button', { class: 'fold', 'aria-expanded': String(!closed), disabled: searching, onclick: guard(() => toggleFold(name)) }, el('span', { title: name }, name === FAV ? name : name.split(SEP).pop())),
-      closed ? el('small', { class: 'count', title: `${total} maskiner` }, String(total)) : null, loginLabel(name), marked.includes(name) ? el('b', { class: 'prod-label' }, 'Produktion') : null,
+      closed ? el('small', { class: 'count', title: `${total} maskiner` }, String(total)) : null, loginLabel(name), marked.includes(name) ? el('b', { class: 'prod-label' }, 'Produktion') : unmarked.includes(name) ? el('small', { class: 'count' }, 'Test') : null,
       name === FAV || name === OTHER ? null : el('button', { class: 'icon', title: 'Redigera gruppen', 'aria-label': `Redigera gruppen ${name}`, onclick: guard(() => editGroup(name)) }, '✎')));
     section.style.setProperty('--depth', depth);
     dropZone(section, name);
@@ -180,7 +181,7 @@ function renderHosts() {
 async function loadHosts() {
   hosts = await api.call('hosts:list');
   const info = await api.call('app:info');
-  ({ marked, view, logins, canEncrypt } = info);
+  ({ marked, unmarked, view, logins, canEncrypt } = info);
   folded = new Set(info.folded);
   for (const t of sessions) t.host = hosts.find((h) => h.id === t.host.id) || t.host;
   for (const tab of tabs) renderTab(tab);
@@ -223,6 +224,7 @@ async function editHost(h, { copy = false, group = '' } = {}) {
     const userField = el('label', { class: 'field' }, userLabel, f.user);
     const inherit = el('input', { type: 'checkbox', checked: v.inherit === true, onchange: () => update() });
     const inheritText = el('span');
+    const env = envSelect(v.env, '');
     // En maskin utan egen grupp visas i en automatisk, och den räknas också
     const shownGroup = () => {
       const typed = f.group.value.trim();
@@ -235,6 +237,7 @@ async function editHost(h, { copy = false, group = '' } = {}) {
     function update() {
       for (const [k, list] of Object.entries(only)) for (const n of list) n.hidden = k !== kind.value;
       const l = loginFor(shownGroup());
+      env.inherits(shownGroup() ? envOfGroup(shownGroup()) : '');
       inheritText.textContent = `Ärv inloggningen från gruppen${l ? ` (${account(l)} från ${loginFrom(l)})` : inherit.checked ? '. Ingen grupp ovanför har någon än.' : ''}`;
       userField.hidden = inherit.checked;
       if (inherit.checked) only.rdp[0].hidden = true;
@@ -245,13 +248,14 @@ async function editHost(h, { copy = false, group = '' } = {}) {
       e.preventDefault();
       const data = Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value]));
       data.inherit = inherit.checked;
+      data.env = env.value;
       // Spara den automatiska gruppen, annars ändras arvet när gruppen räknas om
       if (inherit.checked && !data.group.trim() && loginFor(shownGroup())?.path) data.group = shownGroup();
       save.disabled = true;
       try { await api.call('hosts:save', { id: v.id, copyOf: copy ? from.id : undefined, forgetPassword: forget.checked, ...data, ...(kind.value === 'rdp' ? { protocol: 'rdp', domain: domain.value, screen: screen.value, clipboard: clipboard.checked, keyPath: '' } : {}) }); close(true); } catch (err) { error.textContent = err.message; save.disabled = false; }
     } },
       el('h2', {}, h ? `Redigera ${h.name}` : copy ? `Kopia av ${from.name}` : 'Ny maskin'),
-      field('Typ', kind), field('Namn', f.name), field('Adress', f.host), field('Grupp', f.group),
+      field('Typ', kind), field('Namn', f.name), field('Adress', f.host), field('Grupp', f.group), field('Produktion eller test', env),
       el('label', { class: 'check' }, inherit, inheritText), userField, only.rdp[0], field('Port', f.port), only.ssh[0],
       el('datalist', { id: 'groups' }, ...allGroups().map((g) => el('option', { value: g }))), field('Hoppvärd med SSH (namn eller användare@adress)', f.jump),
       only.ssh[1], only.rdp[1], only.rdp[2],
@@ -342,7 +346,7 @@ async function editGroup(name, start = '') {
     const under = name ? hosts.filter((h) => groupOf(h).startsWith(name + SEP)) : [];
     const deeper = name && allGroups().some((g) => g.startsWith(name + SEP));
     const login = loginFields(name, () => [...rows.filter((r) => r.box.checked).map((r) => r.h), ...under]);
-    const prod = el('input', { type: 'checkbox', checked: marked.includes(name) });
+    const env = envSelect(marked.includes(name) ? 'prod' : unmarked.includes(name) ? 'test' : '', envOfGroup(above(name || start.replace(/ \/ $/, ''))[name ? 1 : 0] || ''));
     const save = async (changes, edit) => {
       try { close({ count: await api.call('hosts:groups', changes, edit) }); } catch (e) { error.textContent = e.message; }
     };
@@ -356,14 +360,15 @@ async function editGroup(name, start = '') {
       const chosen = login.value();
       if (!rows.some((r) => r.box.checked) && !deeper && !chosen.login.user.trim()) { error.textContent = 'Välj minst en maskin, eller fyll i en inloggning.'; return; }
       save(Object.fromEntries(rows.filter((r) => r.box.checked || groupOf(r.h) === name).map((r) => [r.h.id, r.box.checked ? next : OTHER])),
-        { from: name, to: next, prod: prod.checked, ...chosen });
+        { from: name, to: next, env: env.value, ...chosen });
     } },
       el('h2', {}, name ? `Redigera gruppen ${name}` : 'Ny grupp'),
       field('Namn', input),
       el('div', { class: 'scroll members' }, ...rows.map(({ h, box }) => el('label', {}, box, el('span', {}, h.name),
         groupOf(h) !== name && groupOf(h) !== OTHER ? el('small', {}, `Nu i ${groupOf(h)}`) : null))),
       ...login.nodes,
-      el('label', { class: 'check' }, prod, el('span', {}, 'Produktion. Rutorna får röd ram, och appen frågar innan ett sparat kommando körs.')),
+      field('Produktion eller test. Gäller även grupperna under, om de inte har en egen märkning.', env),
+      el('p', { class: 'sources' }, 'Produktion ger röd ram, och appen frågar innan ett sparat kommando körs.'),
       error,
       el('div', { class: 'buttons' },
         name ? el('button', { type: 'button', class: 'danger left', disabled: !!deeper, title: deeper ? 'Ta bort eller flytta grupperna under först' : `Maskinerna finns kvar under ${OTHER}`,
@@ -564,7 +569,6 @@ let active = null;
 
 const leaves = (n) => (n.a ? [...leaves(n.a), ...leaves(n.b)] : [n]);
 const splits = (n) => (n.a ? [n, ...splits(n.a), ...splits(n.b)] : []);
-const isMarked = (host) => above(autoGroup(hosts)(host)).some((g) => marked.includes(g));
 const isShown = (t) => t.tab === active?.tab;
 
 function focusActive() { if (active && !$('dialog').open) active.term.focus(); }

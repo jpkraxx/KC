@@ -9,7 +9,7 @@ const { scanAll, readKeyFile, parseImport, MREMOTE_MAX } = require('./importers'
 const { makeBackup, readBackup, cleanCommand } = require('./backup');
 const { RemoteFiles, safeName } = require('./files');
 const { inside, findLogin, withLogin, cleanLogin, moved } = require('./groups');
-const { cleanHost, str } = require('./host');
+const { cleanHost, str, ENVS } = require('./host');
 const { isWin, isMac } = require('./platform');
 const { checkLocal, places, listLocal } = require('./local');
 const { mergeCandidates, parseJump } = require('./parse');
@@ -267,7 +267,8 @@ function startInherit(groupPath, kind) {
   return count;
 }
 
-const markedGroups = () => (Array.isArray(settings.data.marked) ? settings.data.marked : []);
+// Grupper som är produktion, och undergrupper som uttryckligen inte är det
+const markedGroups = (key = 'marked') => (Array.isArray(settings.data[key]) ? settings.data[key] : []);
 
 const handlers = {
   'files:list': (id, dir) => filesOf(id).list(dir === null ? null : String(dir)),
@@ -319,7 +320,7 @@ const handlers = {
       title: 'Säkerhetskopiera maskinlistan', defaultPath: path.join(app.getPath('documents'), 'KogerConnect-kopia.json'), filters: [{ name: 'Säkerhetskopia', extensions: ['json'] }],
     });
     if (canceled || !filePath) return null;
-    fs.writeFileSync(filePath, makeBackup(hosts.data, commands.data, markedGroups(), logins.data));
+    fs.writeFileSync(filePath, makeBackup(hosts.data, commands.data, markedGroups(), logins.data, markedGroups('unmarked')));
     return { count: hosts.data.length, lostKeys: hosts.data.filter((h) => h.key?.kind === 'stored').length };
   },
   'backup:load': async () => {
@@ -336,7 +337,7 @@ const handlers = {
     if (response !== 0) return null;
     hosts.data.push(...b.hosts.map((h) => ({ id: randomUUID(), ...h })));
     commands.data.push(...b.commands.map((c) => ({ id: randomUUID(), ...c })));
-    settings.data = { ...settings.data, marked: [...new Set([...markedGroups(), ...b.marked])] };
+    settings.data = { ...settings.data, marked: [...new Set([...markedGroups(), ...b.marked.filter((g) => !markedGroups('unmarked').includes(g))])], unmarked: [...new Set([...markedGroups('unmarked'), ...b.unmarked.filter((g) => !markedGroups().includes(g) && !b.marked.includes(g))])] };
     logins.data.push(...b.logins.filter((l) => !logins.data.some((g) => g.path === l.path)).map((l) => ({ id: randomUUID(), ...l })));
     hosts.save();
     logins.save();
@@ -359,11 +360,16 @@ const handlers = {
     const oldPath = keyFrom?.key?.path || '';
     const key = keyPath === oldPath ? keyFrom?.key || null : keyPath ? { kind: 'file', path: keyPath } : null;
     if (old && !sameLogin(old, clean)) secrets.remove(`pw:${old.id}`);
-    if (old) Object.assign(old, { inherit: undefined }, clean, { key, unsupported: [] });
+    if (old) Object.assign(old, { inherit: undefined, env: undefined }, clean, { key, unsupported: [] });
     else hosts.data.push({ id: randomUUID(), fav: false, source: 'Egen', ...clean, key });
     if (h.forgetPassword && old) secrets.remove(`pw:${old.id}`);
     hosts.save();
     pruneKeys();
+  },
+  // Märker flera maskiner: { id: 'prod', 'test' eller '' för gruppens }
+  'hosts:env': (changes) => {
+    for (const h of hosts.data) if (Object.hasOwn(changes, h.id)) h.env = ENVS.includes(changes[h.id]) ? changes[h.id] : undefined;
+    hosts.save();
   },
   'hosts:fav': (id) => {
     const h = hosts.data.find((x) => x.id === id);
@@ -375,14 +381,14 @@ const handlers = {
     hosts.save();
     pruneKeys();
   },
-  // changes flyttar enskilda maskiner. edit gäller en grupp: { from, to, prod, login: { user, password, forget }, inherit }
+  // changes flyttar enskilda maskiner. edit gäller en grupp: { from, to, env, login: { user, password, forget }, inherit }
   // from saknas för en ny grupp, to saknas när gruppen tas bort, och båda är '' för översta nivån.
   'hosts:groups': (changes, edit) => {
     let count = 0;
     if (edit) {
       const from = edit.from === null || edit.from === undefined ? null : String(edit.from);
       const to = edit.to === null || edit.to === undefined ? null : String(edit.to).trim();
-      const paths = [...hosts.data.map((h) => h.group || ''), ...logins.data.map((g) => g.path), ...markedGroups()];
+      const paths = [...hosts.data.map((h) => h.group || ''), ...logins.data.map((g) => g.path), ...markedGroups(), ...markedGroups('unmarked')];
       if (to !== null && to.length > 100) throw new Error('Namnet är för långt.');
       if (from && to && paths.some((p) => moved(p, from, to).length > 100)) throw new Error('Namnet är för långt för grupperna under.');
       if (from && to && from !== to && logins.data.some((g) => inside(g.path, to) && !inside(g.path, from))) throw new Error(`Gruppen ${to} finns redan.`);
@@ -391,8 +397,11 @@ const handlers = {
       if (kind && !login && !findLogin(logins.data.filter((g) => login === undefined || g.path !== from), to || '')) throw new Error('Fyll i en inloggning att ärva.');
 
       if (to !== '') {
-        const left = [...new Set(markedGroups().filter((g) => g !== from && g !== to).map((g) => moved(g, from, to)))];
-        settings.data = { ...settings.data, marked: to && edit.prod === true ? [...left, to] : left };
+        const next = (key, env) => {
+          const left = [...new Set(markedGroups(key).filter((g) => g !== from && g !== to).map((g) => moved(g, from, to)))];
+          return to && edit.env === env ? [...left, to] : left;
+        };
+        settings.data = { ...settings.data, marked: next('marked', 'prod'), unmarked: next('unmarked', 'test') };
         settings.save();
       }
       if (from && to && from !== to) {
@@ -561,7 +570,7 @@ const handlers = {
     settings.save();
     useTheme();
   },
-  'app:info': () => ({ version, theme: settings.data.theme, marked: markedGroups(), folded: Array.isArray(settings.data.folded) ? settings.data.folded : [], canEncrypt: canEncrypt(),
+  'app:info': () => ({ version, theme: settings.data.theme, marked: markedGroups(), unmarked: markedGroups('unmarked'), folded: Array.isArray(settings.data.folded) ? settings.data.folded : [], canEncrypt: canEncrypt(),
     logins: logins.data.map((g) => ({ path: g.path, user: g.user, domain: g.domain, hasPassword: `grp:${g.id}` in secretFile.data })), view: settings.data.view || 'all', sizes: settings.data.sizes, portable, electron: process.versions.electron }),
   'update:check': async () => {
     const { manifest, ...info } = await checkUpdate(updateConfig, version, webNet.fetch);

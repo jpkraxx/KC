@@ -19,12 +19,13 @@ function cleanCommand(c) {
   return out;
 }
 
-const makeBackup = (hosts, commands, marked, logins = []) => JSON.stringify({
+const makeBackup = (hosts, commands, marked, logins = [], unmarked = []) => JSON.stringify({
   format: FORMAT,
   version: 1,
   hosts: hosts.map((h) => ({ ...cleanHost(h), fav: !!h.fav, unsupported: h.unsupported || [], key: cleanKey(h.key) })),
   commands: commands.map(cleanCommand),
   marked,
+  unmarked,
   logins: logins.map(({ path, user, domain }) => ({ path, user, domain })),
 }, null, 1);
 
@@ -37,7 +38,8 @@ function readBackup(text, hosts, commands) {
   if (data.hosts.length > 5000 || data.commands?.length > 1000) throw new Error('Filen är för stor.');
   const id = (h) => JSON.stringify([h.name, h.host, h.user, h.port, h.protocol || 'ssh', h.domain || '']).toLowerCase();
   const seen = new Set(hosts.map(id));
-  const out = { hosts: [], commands: [], logins: [], marked: (Array.isArray(data.marked) ? data.marked : []).slice(0, 500).map((m) => str(m, 100)).filter(Boolean), known: 0, bad: 0 };
+  const groups = (list) => (Array.isArray(list) ? list : []).slice(0, 500).map((m) => str(m, 100)).filter(Boolean);
+  const out = { hosts: [], commands: [], logins: [], marked: groups(data.marked), unmarked: groups(data.unmarked), known: 0, bad: 0 };
   for (const h of data.hosts) {
     try {
       const clean = cleanHost(h);

@@ -29,7 +29,7 @@ Extra features:
 - Import från OpenSSH, WSL, PuTTY, mRemoteNG och `.rdp`-filer. Inget ändras i de andra programmen.
 - Grupper i flera nivåer, som i mRemoteNG.
 - Inloggning på översta nivån eller per grupp, som maskinerna under ärver.
-- Grupper kan märkas som produktion. De får röd ram, och appen frågar innan sparade kommandon körs.
+- Grupper och enskilda maskiner kan märkas som produktion eller test. Produktion får röd ram, och appen frågar innan sparade kommandon körs.
 - Säkerhetskopia av listan, utan lösenord.
 
 **Filer**
@@ -60,7 +60,7 @@ Hämta den senaste versionen under [Releases](https://github.com/jpkraxx/KC/rele
 Appen är inte kodsignerad, så Windows SmartScreen kan varna vid installationen. Jämför filens SHA-256 med `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\KogerConnect-Setup-0.14.1.exe
+Get-FileHash .\KogerConnect-Setup-0.15.0.exe
 ```
 
 Linux- och Mac-paketen byggs automatiskt men är **inte provkörda** än.

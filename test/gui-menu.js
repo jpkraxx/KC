@@ -10,6 +10,9 @@ const { startServer } = require('./server');
 const shots = process.argv[process.argv.length - 1];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshgui-'));
 app.setPath('userData', path.join(tmp, 'data'));
+// Ett täckt fönster skjuter annars upp dialogernas close-händelse tills det syns igen
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 process.env.APPDATA = tmp;
 // Ett skapat lösenord ska försvinna ur urklippet efter en minut. Här går minuten fort.
 const later = global.setTimeout;
@@ -210,6 +213,38 @@ app.whenReady().then(async () => {
     await key('Escape');
     assert.deepEqual(errors, []);
     console.log('MENY OK');
+    // Produktion och test: maskinens val går före gruppens, och närmaste gruppen före den ovanför
+    await js(`(async () => {
+      for (const h of hosts) await api.call('hosts:delete', h.id);
+      for (const [name, group] of [['se-p-web01.x', 'INT'], ['se-t-web01.x', 'INT'], ['PLAGER01', 'INT / Lager'], ['TLAGER01', 'INT / Lager'], ['PDB01', 'INT / Lab'], ['lös', '']]) await api.call('hosts:save', { name, host: 'h', port: 22, user: 'u', group });
+      await api.call('hosts:groups', {}, { from: 'INT', to: 'INT', env: 'prod' });
+      await api.call('hosts:groups', {}, { from: 'INT / Lab', to: 'INT / Lab', env: 'test' });
+      await loadHosts(); })()`);
+    const red = () => js("hosts.filter(isMarked).map(h => h.name).sort().join()");
+    assert.equal(await red(), 'PLAGER01,TLAGER01,se-p-web01.x,se-t-web01.x');
+    js("markHosts('INT')");
+    await dialogHas('Produktion och test i INT');
+    await click('Föreslå efter namn');
+    assert.equal(await js("[...$('dialog').querySelectorAll('.guessed span')].map(x => x.textContent).sort().join()"), 'TLAGER01,se-t-web01.x');
+    await shot('meny-8-marka');
+    await click('Spara');
+    await closed();
+    await until(`$('toast').textContent === '2 maskiner ändrade.'`);
+    assert.equal(await red(), 'PLAGER01,se-p-web01.x');
+    // Byter gruppen namn följer märkningen med, och maskinens formulär behåller den
+    await js("api.call('hosts:groups', {}, { from: 'INT', to: 'NY', env: 'prod' }).then(loadHosts)");
+    assert.equal(await red(), 'PLAGER01,se-p-web01.x');
+    js("editHost(hosts.find(h => h.name === 'TLAGER01'))");
+    await dialogHas('Som gruppen (produktion)');
+    await shot('meny-9-maskin');
+    await click('Spara');
+    await closed();
+    assert.equal(await js("hosts.find(h => h.name === 'TLAGER01').env"), 'test');
+    js("editGroup('NY / Lab')");
+    await dialogHas('Redigera gruppen NY / Lab');
+    await shot('meny-10-grupp');
+    await click('Avbryt');
+    await closed();
   } catch (e) { await shot('meny-fel').catch(() => {}); console.log('MENY FEL', e.message, errors, 'toast:', await js(`$('toast').textContent`)); process.exitCode = 1; }
   srv.close();
   // Även när appen avslutas

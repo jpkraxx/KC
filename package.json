@@ -1,7 +1,7 @@
 {
   "name": "kogerconnect",
   "productName": "KogerConnect",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "SSH och RDP på ett ställe",
   "main": "src/main.js",
   "desktopName": "kogerconnect.desktop",

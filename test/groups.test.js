@@ -30,10 +30,13 @@ test('grupper: maskin som ärver har ingen egen användare, och kopian tar med a
   const c = cleanHost({ name: 'a', host: 'h', port: 22, user: 'kvar', inherit: true, group: 'Prod' });
   assert.deepEqual([c.user, c.inherit], ['', true]);
   assert.throws(() => cleanHost({ name: 'a', host: 'h', port: 22, inherit: 'ja' }));
+  assert.deepEqual([c.env, cleanHost({ ...c, env: 'test' }).env, cleanHost({ ...c, protocol: 'rdp', env: 'prod' }).env, cleanHost({ ...c, env: 'annat' }).env], [undefined, 'test', 'prod', undefined]);
   const text = makeBackup([{ ...c, id: '1' }], [], [], [{ ...logins[1], password: 'hemligt' }]);
   assert.ok(!text.includes('hemligt'));
   const r = readBackup(text, [], []);
   assert.deepEqual([r.hosts[0].inherit, r.logins], [true, [{ path: 'Prod', user: 'anna', domain: 'CORP' }]]);
+  const m = readBackup(makeBackup([{ ...c, env: 'test' }], [], ['A'], [], ['A / B']), [], []);
+  assert.deepEqual([m.hosts[0].env, m.marked, m.unmarked], ['test', ['A'], ['A / B']]);
 });
 
 test('grupper: lösenordet går till en ny server först när nyckeln är godkänd, aldrig efter ett nyckelbyte', async (t) => {

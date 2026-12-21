@@ -9,6 +9,9 @@ const { startServer, remotePath, hasSftp } = require('./server');
 
 const shots = process.argv[process.argv.length - 1];
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'sshgui-')));
+// Ett täckt fönster skjuter annars upp dialogernas close-händelse tills det syns igen
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 process.env.APPDATA = app.getPath('userData'); // så att användarens egen mRemoteNG-fil inte läses
 require('../src/update-config.json').source = ''; // testet ska inte gå ut på nätet
 require('../src/main');
@@ -179,7 +182,7 @@ app.whenReady().then(async () => {
     await js(`$('dialog').querySelector('.go').click()`);
     await until(`${screen}.includes('df -h')`);
     // Produktion: röd ram, och fråga innan kommandot körs
-    await js(`api.call('hosts:groups', Object.fromEntries(hosts.filter(h => h.name === 'test-a').map(h => [h.id, 'Skarpt'])), { from: null, to: 'Skarpt', prod: true }).then(loadHosts)`);
+    await js(`api.call('hosts:groups', Object.fromEntries(hosts.filter(h => h.name === 'test-a').map(h => [h.id, 'Skarpt'])), { from: null, to: 'Skarpt', env: 'prod' }).then(loadHosts)`);
     await until(`sessions[0].pane.classList.contains('prod') && !sessions[1].pane.classList.contains('prod')`);
     assert.equal(await js(`getComputedStyle(sessions[0].pane).borderTopColor + getComputedStyle(sessions[0].pane).borderTopWidth`), 'rgb(226, 109, 98)2px');
     await js(`$('show-commands').click()`);
@@ -384,7 +387,7 @@ app.whenReady().then(async () => {
     await until(`!$('dialog').open`);
     await sleep(200);
     const { sizes: _s, localDir: _l, ...saved } = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json')));
-    assert.deepEqual(saved, { marked: ['Skarpt'], theme: 'ljus', light: true });
+    assert.deepEqual(saved, { marked: ['Skarpt'], unmarked: [], theme: 'ljus', light: true });
     const reloaded = new Promise((r) => wc.once('did-finish-load', r));
     await js(`activate(sessions[0])`);
     await shot('9-ljus');

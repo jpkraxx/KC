@@ -13,6 +13,9 @@ const { startRdpServer } = require('./rdp-server');
 const shots = process.argv[process.argv.length - 1];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sshrdp-'));
 app.setPath('userData', path.join(tmp, 'data'));
+// Ett täckt fönster skjuter annars upp dialogernas close-händelse tills det syns igen
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 process.env.APPDATA = tmp; // så att testet inte läser användarens egen mRemoteNG-fil
 require('../src/main');
 
@@ -105,7 +108,7 @@ app.whenReady().then(async () => {
     await dialogHas('Redigera gruppen Skog');
     await set('Användare', 'mitten');
     await set('Lösenord', 'mittpw');
-    await set('Produktion', true);
+    await set('Produktion eller test', 'prod');
     await shot('arv-2-grupp');
     await submit();
     await closed();
