@@ -61,7 +61,7 @@ Hämta den senaste versionen under [Releases](https://github.com/jpkraxx/KC/rele
 Appen är inte kodsignerad, så Windows SmartScreen kan varna vid installationen. Jämför filens SHA-256 med `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\KogerConnect-Setup-0.15.0.exe
+Get-FileHash .\KogerConnect-Setup-*.exe
 ```
 
 Linux- och Mac-paketen byggs automatiskt men är **inte provkörda** än.
