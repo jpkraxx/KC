@@ -11,6 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const exe = path.resolve(process.argv[2]);
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sshpkg-'));
+  fs.writeFileSync(path.join(data, 'settings.json'), '{"terms":1}');
   const srv = await startServer({ password: 'pw' });
   const win = await startRdpServer({ onlyEncipher: true });
   const env = { ...process.env, ...(process.platform === 'win32' ? { PATH: 'C:\\Windows\\System32' } : {}) };

@@ -1,0 +1,13 @@
+KogerConnect tillhandahålls gratis och i befintligt skick, utan garantier av något slag. Det finns inget löfte om att appen är felfri, säker, tillgänglig eller passar för ett visst ändamål.
+
+Du använder appen på egen risk. Du ansvarar själv för
+• att du har rätt att ansluta till de servrar du använder
+• det du gör på servrarna, till exempel kommandon, filer som ändras eller raderas, och användare som loggas ut
+• att lösenord, nycklar och certifikat hanteras säkert och att din egen organisations regler följs
+• att du har säkerhetskopior av servrar, data och maskinlista.
+
+Pilen Productions och den eller de som har utvecklat appen ansvarar inte för skador eller förluster som uppstår genom att appen används eller inte går att använda. Det gäller både direkta och indirekta skador, till exempel förlorad data, driftstopp, intrång, utebliven inkomst eller krav från andra.
+
+Det finns ingen skyldighet att ge support, rätta fel eller släppa nya versioner.
+
+Begränsningarna gäller så långt lagen tillåter. De tar inte bort ansvar eller rättigheter som enligt tvingande lag inte kan avtalas bort.

@@ -22,6 +22,7 @@ const winSession = require('../src/winsession');
 const server = { list: async () => { throw new Error('Servern svarar inte (brandvägg).'); }, calls: [] };
 winSession.list = (exe, host, login) => server.list(host, login);
 winSession.logoff = async (exe, host, login, s) => { server.calls.push([host.name, login.user, s.id]); return server.answer; };
+dialog.showMessageBoxSync = () => 0; // godkänner villkoren
 require('../src/main');
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });

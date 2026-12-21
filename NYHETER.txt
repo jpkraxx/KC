@@ -1,3 +1,4 @@
+Användarvillkor med friskrivning. Du godkänner dem en gång när appen startar, och de finns sedan under Hjälp.
 Logga ut från Windows-servrar sker nu direkt mot servern, även när du inte är ansluten. Går det inte erbjuds det tidigare sättet.
 Klick på en RDP-maskin i listan går till den öppna sessionen.
 Byt flik med Ctrl+Tab och Ctrl+Skift+Tab, även i fjärrskrivbord.

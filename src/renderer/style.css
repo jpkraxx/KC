@@ -177,6 +177,7 @@ td small { color: var(--dim); display: block; }
 .about .maker { font-size: 12px; color: var(--dim); margin-top: 18px; }
 .about .buttons { justify-content: center; }
 .notes { white-space: pre-line; }
+.terms { white-space: pre-line; padding: 12px 14px; user-select: text; }
 .tab.asks button:first-child { color: var(--accent); }
 .tab.asks button:first-child::after { content: ' väntar på svar'; font-size: 12px; }
 pre { margin: 0; padding: 8px; font: 13px "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; }

@@ -14,6 +14,7 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 process.env.APPDATA = app.getPath('userData'); // så att användarens egen mRemoteNG-fil inte läses
 require('../src/update-config.json').source = ''; // testet ska inte gå ut på nätet
+dialog.showMessageBoxSync = () => 0; // godkänner villkoren
 require('../src/main');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -386,7 +387,8 @@ app.whenReady().then(async () => {
     await click('Använd', `$('dialog')`);
     await until(`!$('dialog').open`);
     await sleep(200);
-    const { sizes: _s, localDir: _l, ...saved } = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json')));
+    const { sizes: _s, localDir: _l, terms, ...saved } = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json')));
+    assert.equal(terms, 1);
     assert.deepEqual(saved, { marked: ['Skarpt'], unmarked: [], theme: 'ljus', light: true });
     const reloaded = new Promise((r) => wc.once('did-finish-load', r));
     await js(`activate(sessions[0])`);
@@ -467,6 +469,9 @@ app.whenReady().then(async () => {
     menu('Om KogerConnect');
     await until(`$('dialog').open`);
     await shot('6-om');
+    await click('Användarvillkor', `$('dialog')`);
+    await until(`$('dialog').open && $('dialog').textContent.includes('i befintligt skick')`);
+    await shot('6-villkor');
     await click('Stäng', `$('dialog')`);
     await sleep(200);
     menu('Sök efter uppd');

@@ -17,6 +17,7 @@ process.env.APPDATA = tmp;
 // Ett skapat lösenord ska försvinna ur urklippet efter en minut. Här går minuten fort.
 const later = global.setTimeout;
 global.setTimeout = (fn, ms, ...a) => later(fn, ms === 60000 ? 700 : ms, ...a);
+dialog.showMessageBoxSync = () => 0; // godkänner villkoren
 require('../src/main');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 

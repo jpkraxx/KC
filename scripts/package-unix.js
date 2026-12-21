@@ -15,6 +15,7 @@ const zipOf = (platform, arch) => {
 const png = (s) => fs.readFileSync(path.join(__dirname, 'icons', `${s}.png`));
 const file = (name, data, mode = 0o644) => ({ name, mode, type: 'file', data: () => Buffer.from(data) });
 const dir = (name) => ({ name, mode: 0o755, type: 'dir' });
+const terms = (name) => file(name, fs.readFileSync(path.join(__dirname, '..', 'assets', 'VILLKOR.txt')));
 const link = (name, to) => ({ name, mode: 0o777, type: 'link', data: () => Buffer.from(to) });
 
 function icns() {
@@ -46,7 +47,7 @@ async function linux({ asar, licenses, version, dist }) {
   const app = (root, sandbox) => [dir(root), ...zipOf('linux', 'x64')
     .filter((e) => e.name !== 'resources/default_app.asar')
     .map((e) => ({ ...e, name: `${root}/${e.name === 'electron' ? ID : e.name}`, mode: e.name === 'chrome-sandbox' ? sandbox : e.mode })),
-  file(`${root}/resources/app.asar`, asar), file(`${root}/LICENSES.tredjepart.txt`, licenses)];
+  file(`${root}/resources/app.asar`, asar), file(`${root}/LICENSES.tredjepart.txt`, licenses), terms(`${root}/VILLKOR.txt`)];
 
   const tar = `${APP}-Linux-${version}.tar.gz`;
   await writeTarGz(path.join(dist, tar), [...app(APP, 0o755), file(`${APP}/${ID}.png`, png(256)), file(`${APP}/LÄS-MIG.txt`, `Starta med ./${ID}
@@ -101,7 +102,7 @@ async function mac({ asar, licenses, version, dist }, arch) {
     .map((e) => ({ ...e, name: `${e.name}/`.replace(from, to).replace(/\/$/, ''), ...(e.name === 'Electron.app/Contents/Info.plist' ? { data: () => Buffer.from(plist(e.data().toString('utf8'))) } : {}) }));
   const name = `${APP}-Mac-${arch === 'arm64' ? 'Apple' : 'Intel'}-${version}.tar.gz`;
   await writeTarGz(path.join(dist, name), [...entries, file(`${to}Contents/Resources/app.asar`, asar), file(`${to}Contents/Resources/app.icns`, icns()),
-    file('LICENSES.tredjepart.txt', licenses), file('LÄS-MIG.txt', `1. Dra ${APP}.app till mappen Program.
+    file('LICENSES.tredjepart.txt', licenses), terms('VILLKOR.txt'), file('LÄS-MIG.txt', `1. Dra ${APP}.app till mappen Program.
 2. Appen är inte signerad av Apple, så Mac stoppar den första gången. Öppna Terminal och kör:
      codesign --force --deep --sign - /Applications/${APP}.app
      xattr -dr com.apple.quarantine /Applications/${APP}.app

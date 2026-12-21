@@ -38,6 +38,8 @@ const keep = /^\/(src|assets|node_modules|package\.json)(\/|$)/;
   }
   fs.writeFileSync(path.join(out, 'LICENSES.tredjepart.txt'), licenses.join('\n\n'));
 
+  fs.copyFileSync(path.join(root, 'assets', 'VILLKOR.txt'), path.join(out, 'VILLKOR.txt'));
+
   const file = `KogerConnect-Setup-${version}.exe`;
   const setup = path.join(dist, file);
   execFileSync(path.join(root, '.tools', 'nsis', 'makensis.exe'),

@@ -21,6 +21,7 @@ const { migrate } = require('./migrate');
 const { createPfx } = require('./pfx');
 const { openRdp } = require('./rdp');
 const { openSession } = require('./ssh');
+const terms = require('./terms');
 const { tidy } = require('./tidy');
 const { checkUpdate, downloadUpdate } = require('./update');
 const winSession = require('./winsession');
@@ -639,7 +640,7 @@ const handlers = {
     settings.save();
     useTheme();
   },
-  'app:info': () => ({ version, theme: settings.data.theme, marked: markedGroups(), unmarked: markedGroups('unmarked'), folded: Array.isArray(settings.data.folded) ? settings.data.folded : [], canEncrypt: canEncrypt(),
+  'app:info': () => ({ version, terms: terms.text(), theme: settings.data.theme, marked: markedGroups(), unmarked: markedGroups('unmarked'), folded: Array.isArray(settings.data.folded) ? settings.data.folded : [], canEncrypt: canEncrypt(),
     logins: logins.data.map((g) => ({ path: g.path, user: g.user, domain: g.domain, hasPassword: `grp:${g.id}` in secretFile.data })), view: settings.data.view || 'all', sizes: settings.data.sizes, portable, electron: process.versions.electron }),
   'update:check': async () => {
     const { manifest, ...info } = await checkUpdate(updateConfig, version, webNet.fetch);
@@ -787,7 +788,7 @@ else {
       { label: 'Arkiv', submenu: [item('Ny maskin …', 'add'), item('Importera maskiner …', 'import'), item('Exportera till SSH-config …', 'export'), { type: 'separator' }, item('Säkerhetskopiera maskinlistan …', 'backup'), item('Läs in säkerhetskopia …', 'restore'), { type: 'separator' }, { label: 'Avsluta', click: () => app.quit() }] },
       { label: 'Visa', submenu: [item('Nästa flik', 'next', 'Ctrl+Tab'), item('Förra fliken', 'previous', 'Ctrl+Shift+Tab'), { type: 'separator' }, item('Filer på servern', 'files'), item('Sök i terminalen', 'find'), { type: 'separator' }, item('Större text', 'bigger', 'CmdOrCtrl+Plus'), item('Mindre text', 'smaller', 'CmdOrCtrl+-'), item('Normal text', 'normal', 'CmdOrCtrl+0'), { type: 'separator' }, item('Tema …', 'theme')] },
       { label: 'Verktyg', submenu: [item('Sparade kommandon …', 'commands'), { type: 'separator' }, item('Skapa lösenord …', 'password'), item('Skapa SSH-nyckel …', 'key'), item('Skapa TLS-certifikat …', 'cert'), item('Skapa PFX-fil …', 'pfx')] },
-      { label: 'Hjälp', submenu: [item('Sök efter uppdateringar …', 'update'), { type: 'separator' }, item('Om KogerConnect', 'about')] },
+      { label: 'Hjälp', submenu: [item('Sök efter uppdateringar …', 'update'), { type: 'separator' }, item('Användarvillkor', 'terms'), item('Om KogerConnect', 'about')] },
     ]));
     try {
       hosts = new JsonFile('hosts.json', []);
@@ -802,6 +803,13 @@ else {
       return;
     }
     useTheme();
+    try {
+      if (!terms.accepted(settings, dialog)) { app.exit(0); return; }
+    } catch (e) {
+      dialog.showErrorBox('KogerConnect kan inte starta', e.message);
+      app.exit(1);
+      return;
+    }
     registerIpc();
     createWindow();
     setTimeout(() => tidy(app.getPath('temp')).catch(() => {}), 30000).unref();

@@ -41,6 +41,8 @@ async function run(exe, data, work) {
   const srv = await startServer({ password: 'pw' });
   let code = 1;
   try {
+    fs.mkdirSync(path.join(root, 'SSH-hanteraren'));
+    fs.writeFileSync(path.join(root, 'SSH-hanteraren', 'settings.json'), '{"terms":1}');
     await run(exe, path.join(root, 'SSH-hanteraren'), async (js, until) => {
       await js(`(async () => { await api.call('hosts:save', { name: 't', host: '127.0.0.1', port: ${srv.port}, user: '', group: 'G', inherit: true }); await api.call('hosts:groups', {}, { from: '', to: '', login: { user: 'u', password: 'pw' } }); await loadHosts(); openTab(hosts[0]); })()`);
       await until(`$('dialog').textContent.includes('Ny server')`);

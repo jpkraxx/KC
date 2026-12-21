@@ -23,6 +23,7 @@ if (mode === 'last') {
   fs.mkdirSync(path.join(dir, 'hosts.json')); // ger läsfel, som en låst fil
   app.exit = (code) => { try { assert.equal(code, 1); assert.match(boxes[0], /kunde inte läsas/); finish(); } catch (e) { finish(e); } };
 }
+dialog.showMessageBoxSync = () => 0; // godkänner villkoren
 require('../src/main');
 
 app.whenReady().then(async () => {

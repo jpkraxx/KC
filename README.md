@@ -105,6 +105,12 @@ I en RDP-ruta går tangenterna till servern, utom Ctrl+Tab när flera flikar är
 - RDP saknar stöd för RD Gateway, Kerberos, ljud, skrivare och filöverföring.
 - Gränssnittet finns bara på svenska.
 
+## Användarvillkor
+
+KogerConnect är gratis och tillhandahålls i befintligt skick, utan garantier. Du använder appen på egen risk och ansvarar själv för att du har rätt att ansluta till servrarna och för det du gör på dem. Hela texten finns i [VILLKOR.txt](assets/VILLKOR.txt), godkänns första gången appen startas och ligger sedan under **Hjälp → Användarvillkor**.
+
+*KogerConnect is provided free of charge, "as is" and without warranty of any kind. You use it at your own risk.*
+
 ## Bygga själv
 
 Du behöver Node.js (byggs med version 26).

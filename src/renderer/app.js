@@ -1108,9 +1108,19 @@ async function showAbout() {
     el('p', {}, 'SSH och RDP på ett ställe'),
     el('p', {}, `Version ${info.version}${info.portable ? ' (portabel)' : ''}`),
     el('p', { class: 'maker' }, 'PP – Pilen Productions'),
+    el('p', { class: 'maker' }, 'Används på egen risk och utan garantier.'),
     el('div', { class: 'buttons' },
+      el('button', { onclick: () => { close(null); guard(showTerms)(); } }, 'Användarvillkor'),
       el('button', { onclick: () => { close(null); guard(showUpdate)(); } }, 'Sök efter uppdateringar'),
       el('button', { class: 'primary', onclick: () => close(null) }, 'Stäng'))));
+}
+
+async function showTerms() {
+  const info = await api.call('app:info');
+  await showDialog((close) => el('div', {},
+    el('h2', {}, 'Användarvillkor och friskrivning'),
+    el('div', { class: 'scroll terms', tabindex: 0 }, info.terms),
+    el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: () => close(null) }, 'Stäng'))), true);
 }
 
 async function showUpdate() {
