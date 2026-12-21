@@ -646,6 +646,15 @@ function activate(t) {
   showPrompts();
 }
 
+/** Nästa (1) eller förra (-1) fliken, runt i en ring. Helskärm följer med till en annan RDP-ruta. */
+function switchTab(step) {
+  if (tabs.length < 2) return;
+  const next = tabs[(tabs.indexOf(active.tab) + step + tabs.length) % tabs.length].active;
+  const wasFull = !!full;
+  activate(next);
+  if (wasFull) setFull(next.rdp ? next : null);
+}
+
 function newTab(t) {
   const tab = { root: t, active: t };
   const name = () => tab.active.host.name;
@@ -931,9 +940,10 @@ function isShortcut(e) {
 }
 window.addEventListener('keydown', (e) => {
   if ($('dialog').open) return;
-  // I en RDP-ruta går alla tangenter till servern, utom Ctrl+Shift+K som leder tillbaka till listan.
+  // I en RDP-ruta går alla tangenter till servern, utom Ctrl+Shift+K som leder tillbaka till listan
+  // och Ctrl+Tab när det finns en annan flik att byta till.
   if (e.target.closest?.('.rdp')) {
-    if (!(mod(e) && e.shiftKey && e.code === 'KeyK')) return;
+    if (!(mod(e) && e.shiftKey && e.code === 'KeyK') && !(e.ctrlKey && !e.altKey && e.key === 'Tab' && tabs.length > 1)) return;
     e.stopImmediatePropagation();
   }
   const inTerm = e.target.closest?.('.term');
@@ -945,7 +955,7 @@ window.addEventListener('keydown', (e) => {
   else if (mod(e) && e.shiftKey && inTerm && e.code.startsWith('Arrow')) { e.preventDefault(); focusToward(e.code); }
   else if (e.ctrlKey && e.key === 'Tab' && tabs.length) {
     e.preventDefault();
-    activate(tabs[(tabs.indexOf(active.tab) + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length].active);
+    switchTab(e.shiftKey ? -1 : 1);
   }
 });
 

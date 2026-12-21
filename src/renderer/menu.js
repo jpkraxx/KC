@@ -1,5 +1,5 @@
 'use strict';
-/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf, exportSsh */
+/* global $, el, api, guard, toast, showDialog, field, isMac, active, sessions, tabs, hosts, view, OTHER, FAV, SEP, leaves, layout, activate, newTab, detach, attach, closeSession, closeTabs, splitPane, openTab, openSession, connect, ended, paste, editHost, editGroup, editTop, importHosts, loadHosts, orderedGroups, renderHosts, foldAll, toggleFold, isFolded, finish, dropView, setFull, full, toggleFiles, openFind, showCommands, markHosts, envOf, exportSsh, signOut */
 /* exported showMenu, tabMenu, paneMenu, terminalMenu, hostMenu, groupMenu, topMenu */
 // Snabbmenyer. En rad är { text, run, key, off, danger }, och null är en avdelare.
 
@@ -65,6 +65,19 @@ function disconnect(t) {
   }
 }
 
+/** Avslutar sessionen på servern. I SSH avslutas skalet när anslutningen stängs. */
+async function logOut(list) {
+  const windows = list.filter((t) => t.rdp && t.live);
+  const names = [...new Set(windows.map((t) => t.host.name))].join(', ');
+  if (windows.length && !await confirmBox(`Logga ut från ${names}?`, 'Programmen på servern stängs, och det som inte är sparat kan gå förlorat. Appen öppnar Kör på servern och skriver logoff. Servern får inte vara låst.', 'Logga ut', true)) return;
+  for (const t of list) {
+    if (!sessions.includes(t)) continue;
+    if (!t.rdp) closeSession(t); else if (t.live) guard(signOut)(t);
+  }
+}
+const canLogOut = (t) => (t.rdp ? !!t.live : !!t.id);
+const logOutText = (list) => (list.some((t) => t.rdp) ? 'Logga ut …' : 'Logga ut');
+
 function reconnect(t) {
   disconnect(t);
   return connect(t);
@@ -95,6 +108,7 @@ function sessionRows(t) {
   return [
     { text: 'Anslut igen', run: () => reconnect(t) },
     { text: 'Koppla från', off: !t.id, run: () => disconnect(t) },
+    { text: logOutText([t]), off: !canLogOut(t), run: () => logOut([t]) },
     { text: 'Öppna en till i ny flik', run: () => openTab(t.host) },
     null,
     { text: 'Dela bredvid …', key: 'Ctrl+Shift+D', run: here(() => splitPane('row')) },
@@ -168,6 +182,7 @@ function hostMenu(e, h) {
     { text: 'Anslut under den aktiva rutan', off: !active, run: beside('col') },
     open.length > 0 && { text: open.length > 1 ? `Visa den öppna sessionen (${open.length})` : 'Visa den öppna sessionen', run: () => { if (sessions.includes(open[0])) activate(open[0]); } },
     open.some((t) => t.id) && { text: 'Koppla från', run: () => { for (const t of open) if (sessions.includes(t)) disconnect(t); } },
+    open.some(canLogOut) && { text: logOutText(open), run: () => logOut(open.filter(canLogOut)) },
     null,
     { text: 'Redigera …', run: () => editHost(h) },
     { text: 'Duplicera …', run: () => editHost(h, { copy: true }) },

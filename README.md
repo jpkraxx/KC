@@ -22,6 +22,7 @@ Extra features:
 **Anslutningar**
 - SSH-terminal och Windows fjärrskrivbord (RDP) i samma fönster, i flikar och i delade rutor.
 - Hoppvärdar och portvidarebefordran för SSH.
+- Logga ut från servern med höger musknapp på fliken eller maskinen.
 - Skriv samma sak i alla rutor i en flik samtidigt.
 - Sparade kommandon och sökning i terminalen.
 
@@ -81,6 +82,7 @@ Välj **Hjälp → Sök efter uppdateringar**. Den installerade Windows-versione
 | Kortkommando | Gör |
 |---|---|
 | Ctrl+K (i terminalen Ctrl+Skift+K) | Sök maskin |
+| Ctrl+Tab, Ctrl+Skift+Tab | Nästa eller förra fliken |
 | Ctrl+Skift+D | Ny ruta bredvid |
 | Ctrl+Skift+E | Ny ruta under |
 | Ctrl+Skift+B | Filer på servern |
@@ -88,7 +90,7 @@ Välj **Hjälp → Sök efter uppdateringar**. Den installerade Windows-versione
 | Ctrl+Skift+F | Sök i terminalen |
 | Ctrl och + eller - | Större eller mindre text |
 
-I en RDP-ruta går tangenterna till servern. Ctrl+Skift+K tar dig ur den, till maskinlistan.
+I en RDP-ruta går tangenterna till servern, utom Ctrl+Tab när flera flikar är öppna. Ctrl+Skift+K tar dig till maskinlistan.
 
 ## Säkerhet
 

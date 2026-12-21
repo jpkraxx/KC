@@ -20,6 +20,7 @@ const { migrate } = require('./migrate');
 const { createPfx } = require('./pfx');
 const { openRdp } = require('./rdp');
 const { openSession } = require('./ssh');
+const { tidy } = require('./tidy');
 const { checkUpdate, downloadUpdate } = require('./update');
 const updateConfig = require('./update-config.json');
 const { version } = require('../package.json');
@@ -160,6 +161,22 @@ function resolveHops(host, depth = 0) {
     }
     return [{ ...j, user: j.user || host.user, name: j.host, key: host.key }];
   });
+}
+
+/** Maskiner som går genom en hoppvärd pekar ut den med namnet, så de ska följa med när den byter namn. */
+function renameJump(jumpHost, name) {
+  const was = jumpHost.name.toLowerCase();
+  if (was === name.toLowerCase() || jumpHost.protocol === 'rdp' || name.includes(',')) return;
+  if (hosts.data.some((h) => h !== jumpHost && h.protocol !== 'rdp' && h.name.toLowerCase() === was)) return; // namnet finns kvar
+  for (const h of hosts.data) {
+    if (!h.jump || h === jumpHost) continue;
+    h.jump = h.jump.split(',').map((part) => {
+      const text = part.trim();
+      if (text.toLowerCase() === was) return name;
+      const m = /^(.+@)?(.+?)(:\d+)?$/.exec(text);
+      return m && m[2].toLowerCase() === was && /^[^\s@:]+$/.test(name) ? `${m[1] || ''}${name}${m[3] || ''}` : text;
+    }).join(',');
+  }
 }
 
 function checkSupported(h) {
@@ -375,7 +392,9 @@ const handlers = {
     const oldPath = keyFrom?.key?.path || '';
     const key = keyPath === oldPath ? keyFrom?.key || null : keyPath ? { kind: 'file', path: keyPath } : null;
     if (old && !sameLogin(old, clean)) secrets.remove(`pw:${old.id}`);
-    if (old) Object.assign(old, { inherit: undefined, env: undefined }, clean, { key, unsupported: [] });
+    if (old) renameJump(old, clean.name);
+    // Fält som bara den andra typen har nollställs, annars går det inte att byta från RDP till SSH
+    if (old) Object.assign(old, { inherit: undefined, env: undefined, protocol: undefined, domain: undefined, screen: undefined, clipboard: undefined }, clean, { key, unsupported: [] });
     else hosts.data.push({ id: randomUUID(), fav: false, source: 'Egen', ...clean, key });
     if (h.forgetPassword && old) secrets.remove(`pw:${old.id}`);
     hosts.save();
@@ -731,7 +750,7 @@ else {
       // Mac behöver de här menyerna för att Cmd+C, Cmd+V och Cmd+Q ska fungera
       ...(isMac ? [{ role: 'appMenu' }, { role: 'editMenu', label: 'Redigera' }] : []),
       { label: 'Arkiv', submenu: [item('Ny maskin …', 'add'), item('Importera maskiner …', 'import'), item('Exportera till SSH-config …', 'export'), { type: 'separator' }, item('Säkerhetskopiera maskinlistan …', 'backup'), item('Läs in säkerhetskopia …', 'restore'), { type: 'separator' }, { label: 'Avsluta', click: () => app.quit() }] },
-      { label: 'Visa', submenu: [item('Filer på servern', 'files'), item('Sök i terminalen', 'find'), { type: 'separator' }, item('Större text', 'bigger', 'CmdOrCtrl+Plus'), item('Mindre text', 'smaller', 'CmdOrCtrl+-'), item('Normal text', 'normal', 'CmdOrCtrl+0'), { type: 'separator' }, item('Tema …', 'theme')] },
+      { label: 'Visa', submenu: [item('Nästa flik', 'next', 'Ctrl+Tab'), item('Förra fliken', 'previous', 'Ctrl+Shift+Tab'), { type: 'separator' }, item('Filer på servern', 'files'), item('Sök i terminalen', 'find'), { type: 'separator' }, item('Större text', 'bigger', 'CmdOrCtrl+Plus'), item('Mindre text', 'smaller', 'CmdOrCtrl+-'), item('Normal text', 'normal', 'CmdOrCtrl+0'), { type: 'separator' }, item('Tema …', 'theme')] },
       { label: 'Verktyg', submenu: [item('Sparade kommandon …', 'commands'), { type: 'separator' }, item('Skapa lösenord …', 'password'), item('Skapa SSH-nyckel …', 'key'), item('Skapa TLS-certifikat …', 'cert'), item('Skapa PFX-fil …', 'pfx')] },
       { label: 'Hjälp', submenu: [item('Sök efter uppdateringar …', 'update'), { type: 'separator' }, item('Om KogerConnect', 'about')] },
     ]));
@@ -750,6 +769,7 @@ else {
     useTheme();
     registerIpc();
     createWindow();
+    setTimeout(() => tidy(app.getPath('temp')).catch(() => {}), 30000).unref();
   });
   app.on('will-quit', (e) => {
     if (copiedSecret !== null) { // vänta tills lösenordet är borta, men aldrig länge

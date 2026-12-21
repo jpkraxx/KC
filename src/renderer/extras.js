@@ -1,5 +1,5 @@
 'use strict';
-/* global $, el, api, guard, toast, showDialog, field, active, sessions, hosts, leaves, layout, focusActive, isMarked, receivers, pasteText, typeInto, loadHosts, applyTheme, toggleFiles, editHost, importHosts, chooseTheme, showPasswordTool, showKeyTool, showAbout, showUpdate, applySizes, changeFont */
+/* global $, el, api, guard, toast, showDialog, field, active, sessions, hosts, leaves, layout, focusActive, isMarked, receivers, pasteText, typeInto, loadHosts, applyTheme, toggleFiles, editHost, importHosts, chooseTheme, showPasswordTool, showKeyTool, showAbout, showUpdate, switchTab, applySizes, changeFont */
 /* exported renderBroadcast, shortcuts, saveBackup, loadBackup, exportSsh */
 
 // ---------- Skriv till alla rutor i fliken ----------
@@ -268,7 +268,7 @@ async function exportSsh(ids = null) {
     el('div', { class: 'buttons' }, el('button', { class: 'primary', onclick: () => close(null) }, 'Klar'))), true);
 }
 
-const menuActions = { bigger: () => changeFont(1), smaller: () => changeFont(-1), normal: () => changeFont(0), add: () => editHost(null), import: importHosts, theme: chooseTheme, password: showPasswordTool, files: toggleFiles, find: openFind, commands: showCommands, backup: saveBackup, export: () => exportSsh(), restore: loadBackup, key: showKeyTool, cert: showCertTool, pfx: showPfxTool, about: showAbout, update: showUpdate };
+const menuActions = { next: () => switchTab(1), previous: () => switchTab(-1), bigger: () => changeFont(1), smaller: () => changeFont(-1), normal: () => changeFont(0), add: () => editHost(null), import: importHosts, theme: chooseTheme, password: showPasswordTool, files: toggleFiles, find: openFind, commands: showCommands, backup: saveBackup, export: () => exportSsh(), restore: loadBackup, key: showKeyTool, cert: showCertTool, pfx: showPfxTool, about: showAbout, update: showUpdate };
 api.on('menu', (a) => { if (!$('dialog').open) guard(menuActions[a])(); });
 
 const shortcuts = { KeyF: openFind, KeyP: showCommands, KeyB: toggleFiles };

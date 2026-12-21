@@ -245,6 +245,24 @@ app.whenReady().then(async () => {
     await shot('meny-10-grupp');
     await click('Avbryt');
     await closed();
+    // Logga ut i SSH stänger anslutningen och rutan
+    const clients = srv.clients.size;
+    const open = await js('sessions.length');
+    await js(`window.lastOne = sessions.at(-1); tabMenu(new MouseEvent('contextmenu', { clientX: 300, clientY: 20, cancelable: true }), lastOne.tab)`);
+    await pick('Logga ut');
+    await until(`!sessions.includes(lastOne) && sessions.length === ${open - 1}`);
+    for (let i = 0; i < 30 && srv.clients.size >= clients; i++) await sleep(50);
+    assert.equal(srv.clients.size, clients - 1);
+    // En maskin kan byta mellan RDP och SSH, och en hoppvärd som byter namn följer med
+    const jumps = await js(`(async () => {
+      const list = await api.call('hosts:list'); const [a, b, c] = ['PDB01', 'lös', 'PLAGER01'].map(n => list.find(h => h.name === n));
+      const set = (h, more) => api.call('hosts:save', { id: h.id, name: h.name, host: h.host, port: h.port, user: h.user, group: h.group, env: h.env, ...more });
+      await set(a, { protocol: 'rdp', port: 3389, domain: 'D', screen: '1280x720' }); await set(a, { port: 22, jump: 'LÖS' }); await set(c, { jump: 'rot@lös:2200,annan' });
+      await set(b, { name: 'lös2' });
+      const after = await api.call('hosts:list'); const kind = after.find(h => h.id === a.id);
+      const out = [kind.protocol || 'ssh', kind.domain || '', kind.screen || '', kind.jump, after.find(h => h.id === c.id).jump];
+      await set(a, { jump: '' }); await set(c, { jump: '' }); await set(b, {}); await loadHosts(); return out; })()`);
+    assert.deepEqual(jumps, ['ssh', '', '', 'lös2', 'rot@lös2:2200,annan']);
     // Export till SSH-config från gruppens meny, och en vanlig config skrivs aldrig över
     const conf = path.join(tmp, 'kc.conf');
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: conf });

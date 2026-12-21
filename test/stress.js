@@ -10,6 +10,9 @@ const { startServer } = require('./server');
 const mode = process.argv[process.argv.length - 1];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sshstress-'));
 app.setPath('userData', dir);
+// Ett täckt fönster skjuter annars upp dialogernas close-händelse tills det syns igen
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const boxes = [];
 dialog.showErrorBox = (t, m) => boxes.push(`${t}: ${m}`);
 const realExit = app.exit.bind(app);

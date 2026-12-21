@@ -1,6 +1,6 @@
 'use strict';
-/* global $, el, api, sessions, active, activate, ended, renderTab, makePane */
-/* exported openRdp, connectRdp, rdpEnded */
+/* global $, el, api, toast, sessions, active, activate, ended, renderTab, makePane, closeSession */
+/* exported openRdp, connectRdp, rdpEnded, signOut */
 // RDP-rutor. IronRDP ritar i en egen komponent och talar med servern genom huvudprocessen.
 
 // ---------- Förbindelsen ----------
@@ -163,6 +163,7 @@ function finish(t, id, message) {
   api.send('session:close', id);
   if (full === t) setFull(null);
   dropView(t);
+  if (t.leaving) { closeSession(t); return; } // utloggad på egen begäran, då behövs inte rutan
   ended(t, message);
 }
 
@@ -182,6 +183,7 @@ async function connectRdp(t, retry = false, tries = 0) {
   t.id = id;
   t.ended = false;
   t.lost = null;
+  t.leaving = false;
   t.pane.querySelector('.again')?.remove();
   renderTab(t.tab);
   t.term.write('Ansluter …');
@@ -229,6 +231,37 @@ async function connectRdp(t, retry = false, tries = 0) {
     }
     finish(t, id, why || t.lost || (t.live ? 'Anslutningen bröts.' : `Anslutningen misslyckades. ${detail.split('\n')[0].slice(0, 200)}`));
   }
+}
+
+// ---------- Logga ut ----------
+const KEY = { win: 0xe05b, enter: 0x1c, r: 0x13, l: 0x26, o: 0x18, g: 0x22, f: 0x21 };
+const LEAVE_MS = 20000;
+const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+/** RDP kan bara koppla från. Utloggningen görs därför på servern: Kör (Windows+R), logoff, Enter. */
+async function signOut(t) {
+  const { id } = t;
+  const here = () => t.live && t.id === id;
+  const press = (...names) => {
+    const { DeviceEvent, InputTransaction } = t.lib.Backend;
+    const all = new InputTransaction();
+    for (const n of names) all.addEvent(DeviceEvent.keyPressed(KEY[n]));
+    for (const n of [...names].reverse()) all.addEvent(DeviceEvent.keyReleased(KEY[n]));
+    t.remote.applyInputs(all);
+  };
+  if (!here() || t.leaving) return;
+  t.leaving = true;
+  try {
+    t.remote.releaseAllInputs();
+    press('win', 'r');
+    await pause(1200); // rutan Kör ska hinna öppnas
+    for (const c of 'logoff') { if (!here()) return; press(c); await pause(40); }
+    await pause(200);
+    if (!here()) return;
+    press('enter');
+    await pause(LEAVE_MS);
+  } finally { if (here()) t.leaving = false; }
+  if (here()) toast(`${t.host.name} är inte utloggad än. Titta i rutan, ett program kan vänta på svar.`);
 }
 
 // ---------- Rutan ----------

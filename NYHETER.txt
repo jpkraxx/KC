@@ -1,3 +1,6 @@
+Byt flik med Ctrl+Tab och Ctrl+Skift+Tab, även i fjärrskrivbord.
+Logga ut från servern med höger musknapp på fliken eller maskinen, även i Windows.
+Rättat: en maskin kan byta från RDP till SSH, hoppvärdar kan byta namn utan att maskinerna bakom tappar dem, och hämtade installationsfiler städas bort.
 Exportera maskinlistan till en SSH-config för WSL och Linux, under Arkiv eller med höger musknapp på en grupp.
 Märk enskilda maskiner och undergrupper som produktion eller test, även när gruppen ovanför är märkt. Appen kan föreslå märkning efter namnet.
 Sök efter uppdateringar fungerar nu, under Hjälp. Nya versioner hämtas från GitHub.

@@ -172,15 +172,15 @@ app.whenReady().then(async () => {
 
     // Låtsad session: huvudprocessen ansluter på riktigt, men skrivbordet ritas här
     await js(`loadLibrary().then((lib) => { window.sent = {}; const real = lib.Backend;
-      library = Promise.resolve({ ...lib, Backend: { ...real, SessionBuilder: class {
+      library = Promise.resolve({ ...lib, Backend: { ...real, DeviceEvent: new Proxy(real.DeviceEvent, { get: (o, k) => (k === 'keyPressed' || k === 'keyReleased') ? (c) => { const e = o[k](c); e.shown = (k === 'keyPressed' ? '+' : '-') + c.toString(16); return e; } : o[k] }), InputTransaction: class extends real.InputTransaction { addEvent(e) { if (e.shown) (this.keys ??= []).push(e.shown); super.addEvent(e); } }, SessionBuilder: class {
         username() {} password() {} destination() {} serverDomain() {} proxyAddress(a) { this.id = a.split('/').pop(); } webSocketProtocols() {} authToken() {} setCursorStyleCallback() {} setCursorStyleCallbackContext() {} forceClipboardUpdateCallback() {} canvasResizedCallback() {} extension() {}
         desktopSize(d) { this.w = d.width; this.h = d.height; }
         renderCanvas(c) { this.c = c; } remoteClipboardChangedCallback(f) { this.clip = f; }
         async connect() {
-          const b = this; const log = sent[this.id] = { inputs: 0, released: 0, sizes: [], clip: 0, remoteClip: b.clip };
+          const b = this; const log = sent[this.id] = { inputs: 0, keys: [], released: 0, sizes: [], clip: 0, remoteClip: b.clip };
           const draw = () => { b.c.width = b.w; b.c.height = b.h; const g = b.c.getContext('2d'); g.fillStyle = '#0a5ca8'; g.fillRect(0, 0, b.w, b.h); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.fillText('Skrivbord ' + b.w + ' x ' + b.h, 40, 80); };
           setTimeout(draw, 50);
-          return { desktopSize: () => ({ width: b.w, height: b.h }), run: () => new Promise((r) => { log.end = (t) => r({ reason: () => t }); }), shutdown() { log.down = true; }, applyInputs() { log.inputs++; }, releaseAllInputs() { log.released++; }, synchronizeLockKeys() {}, supportsUnicodeKeyboardShortcuts: () => true, invokeExtension() {}, onClipboardPaste: async () => { log.clip++; }, resize(w, h) { b.w = w; b.h = h; log.sizes.push([w, h]); draw(); } };
+          return { desktopSize: () => ({ width: b.w, height: b.h }), run: () => new Promise((r) => { log.end = (t) => r({ reason: () => t }); }), shutdown() { log.down = true; }, applyInputs(x) { log.inputs++; if (x.keys) log.keys.push(...x.keys); }, releaseAllInputs() { log.released++; }, synchronizeLockKeys() {}, supportsUnicodeKeyboardShortcuts: () => true, invokeExtension() {}, onClipboardPaste: async () => { log.clip++; }, resize(w, h) { b.w = w; b.h = h; log.sizes.push([w, h]); draw(); } };
         } } } }); })`);
     await open('win-a');
     await until(`active.live`);
@@ -204,6 +204,22 @@ app.whenReady().then(async () => {
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control', 'shift'] });
     await until(`document.activeElement === $('search')`);
     assert.ok(await js(`sent[sessions[0].id].released > 0`), 'nedtryckta tangenter släpps');
+    // Ctrl+Tab byter flik även från en RDP-ruta, runt i en ring, och når inte servern
+    await js(`activate(sessions[0])`);
+    await sleep(200);
+    const press = (...modifiers) => { for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode: 'Tab', modifiers }); return sleep(150); };
+    const at = () => js(`tabs.indexOf(active.tab)`);
+    const quiet = await js(`sent[sessions[0].id].keys.length`);
+    await press('control');
+    assert.equal(await at(), 1);
+    assert.ok(await js(`document.activeElement === sessions[1].view`), 'nästa ruta får fokus');
+    await press('control', 'shift');
+    await press('control', 'shift');
+    assert.equal(await at(), 2);
+    await press('control');
+    assert.equal(await at(), 0);
+    assert.ok(!(await js(`sent[sessions[0].id].keys.slice(${quiet}).join()`)).includes('+f,'), 'Tab skickas inte');
+    await js(`$('search').focus()`);
     // Musen över rutan stjäl inte fokus från sökfältet
     const mid = await js(`(() => { const r = sessions[0].box.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
     for (const d of [0, 5, 10]) wc.sendInputEvent({ type: 'mouseMove', x: mid.x + d, y: mid.y });
@@ -212,7 +228,7 @@ app.whenReady().then(async () => {
     for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...mid, button: 'left', clickCount: 1 });
     await until(`document.activeElement === sessions[0].view`, 'klick ger fokus');
     // Urklipp från en ruta utan fokus väntar
-    await js(`window.clips = 0; sessions[1].remote.onClipboardPaste({})`);
+    await js(`sent[sessions[1].id].clip = 0; sessions[1].remote.onClipboardPaste({})`);
     assert.equal(await js(`sent[sessions[1].id].clip`), 0);
     await js(`activate(sessions[1])`);
     await until(`sent[sessions[1].id].clip === 1`);
@@ -228,6 +244,25 @@ app.whenReady().then(async () => {
     await until(`sessions[2].live && sessions[2].id !== oldId && sent[oldId].down && sessions[2].box.querySelectorAll('iron-remote-desktop').length === 1`);
     await sleep(3500);
     assert.equal(await js(`sessions[2].live`), true, 'den gamla förbindelsen stänger inte den nya');
+    // Logga ut: fråga först, Avbryt gör inget, sedan Windows+R, logoff, Enter. Rutan stängs när servern har loggat ut.
+    await open('win-c');
+    await until(`sessions.length === 4 && active.live`);
+    await js(`window.bye = active; window.byeId = active.id; hostMenu(new MouseEvent('contextmenu', { clientX: 60, clientY: 200, cancelable: true }), active.host)`);
+    assert.ok(await js(`[...document.querySelectorAll('.menu button')].some(b => b.textContent === 'Logga ut …')`), 'finns i maskinlistan');
+    await js(`openMenu.close(); void logOut([bye])`);
+    await dialogHas('Logga ut från win-c?');
+    await shot('rdp-10-loggaut');
+    await click('Avbryt');
+    await closed();
+    await sleep(200);
+    assert.deepEqual(await js(`sent[byeId].keys`), []);
+    void js(`void logOut([bye])`);
+    await dialogHas('Logga ut från win-c?');
+    await click('Logga ut');
+    await until(`sent[byeId].keys.at(-1) === '-1c'`);
+    assert.equal(await js(`sent[byeId].keys.join(' ')`), '+e05b +13 -13 -e05b +26 -26 +18 -18 +22 -22 +18 -18 +21 -21 +21 -21 +1c -1c');
+    await js(`sent[byeId].end('logged off by user')`);
+    await until(`sessions.length === 3 && !sessions.includes(bye)`);
     // Dela: storleken följer rutan, och SSH-knapparna göms
     await js(`(() => { const [a, b] = sessions; detach(b); attach(a, 'row', b); activate(b); })()`);
     await until(`sent[sessions[1].id].sizes.length > 0`);
