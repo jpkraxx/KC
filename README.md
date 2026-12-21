@@ -7,7 +7,13 @@
 <p align="center"><b>SSH och RDP på ett ställe.</b><br>
 Samla alla dina maskiner i ett koger och anslut med ett klick.</p>
 
-*In English: KogerConnect (KC) is a stand-alone SSH and RDP client for Windows, with builds for Linux and macOS. It imports hosts from OpenSSH, WSL, PuTTY and mRemoteNG. The user interface is in Swedish.*
+**In English:** KC – KogerConnect is a multitool to handle SSH and RDP to your favorite servers. It is a stand-alone app for Windows, with builds for Linux and macOS, and imports hosts from OpenSSH, WSL, PuTTY and mRemoteNG. The user interface is in Swedish.
+
+Extra features:
+- Certificates
+- Passwords
+- Browse and transfer files
+- Multiple windows side by side
 
 ![Flikar och snabbmeny](docs/flikar.png)
 
